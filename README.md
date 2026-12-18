@@ -5,7 +5,7 @@ Startseite mit unseren selbstgemachten Browserspielen für Kinder, veröffentlic
 ## Aufbau
 
 - `index.html`: Startseite mit allen Spielen
-- `impressum.html`, `datenschutz.html`: rechtliche Seiten
+- `datenschutz.html`: Datenschutzerklärung (kein Impressum, solange die Seite rein privat und kostenlos ist; bei Spenden, Werbung oder Verkauf wieder ergänzen)
 - `spiele/<name>/`: je ein Spiel (Kopie aus dem jeweiligen Spiele-Repo)
 - `fonts/`: lokal eingebundene Schriften mit Lizenzen
 - `CREDITS.md`: fremde Bestandteile und ihre Lizenzen
@@ -19,6 +19,7 @@ Startseite mit unseren selbstgemachten Browserspielen für Kinder, veröffentlic
 | Motorwerkstatt | `spiele/motorwerkstatt/` | Chriss-Top/Motorspiel |
 | Mein Kätzchen | `spiele/mein-kaetzchen/` | Chriss-Top/katzenspiel (Google Fonts durch lokale Schrift ersetzt) |
 | Wolkenretter | `spiele/wolkenretter/` | Chriss-Top/hubschrauberspiel |
+| Ritterburg | `spiele/ritterburg/` | Chriss-Top/Ritterspiel (`Ritterburg.html`, ohne Kitzelburg) |
 
 ## Regeln für neue Spiele
 
