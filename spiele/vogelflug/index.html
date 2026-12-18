@@ -46,6 +46,7 @@ const LEVEL_LEN = 21000;    // Strecke bis zum Ziel (~2 Minuten)
 const SPEED = 190;          // Vorwärtsgeschwindigkeit
 const CEIL = 70;            // höchster Punkt
 const SINK = 45;            // Sinkrate beim Segeln
+const DIVE = 230;           // Sinkrate im Sturzflug
 const OMEGA = 2.4;          // Kreis-Geschwindigkeit (rad/s)
 const FLAP_COST = 18;       // Energie pro Sekunde Flügelschlagen
 const BUG_ENERGY = 22;      // Energie pro Insekt
@@ -218,7 +219,7 @@ function makeBugs() {
   for (let x = 650; x < LEVEL_LEN - 150; x += 240 + r() * 260) {
     arr.push({
       hx: x,
-      hy: 140 + r() * (groundY(x) - 300),
+      hy: 140 + r() * (groundY(x) - 250),
       p: r() * TAU,
       a: 0.8 + r() * 1.2,
       b: 1.1 + r() * 1.3,
@@ -240,13 +241,18 @@ function bugPos(b) {
 //  Spieler (Vögel)
 // ===================================================================
 const PAL = [
-  { body: '#ff5b4a', dark: '#d63a2c', belly: '#ffe0b5', beak: '#ffb300', ui: '#ff5b4a' },
-  { body: '#3e8cff', dark: '#2560c8', belly: '#d9f0ff', beak: '#ffb300', ui: '#3e8cff' }
+  { body: '#ff5b4a', dark: '#d63a2c', light: '#ff8a7c', belly: '#ffe0b5', beak: '#ffb300', ui: '#ff5b4a' },
+  { body: '#3e8cff', dark: '#2560c8', light: '#7cb2ff', belly: '#d9f0ff', beak: '#ffb300', ui: '#3e8cff' }
 ];
 
 let mode = 1;               // 1 oder 2 Spieler
 let gameState = 'menu';     // 'menu' | 'play'
 let players = [];
+let bugs = [];              // Insekten (gemeinsam für alle Vögel)
+let fx = [];                // Sternchen
+let conf = [];              // Konfetti
+let cam = { x: 0, snap: true };
+let fade = 0;
 let T = 0;
 let allDoneT = 0;
 let touchMode = false;
@@ -256,16 +262,15 @@ function makePlayer(id) {
     id, pal: PAL[id],
     x: 0, y: 0, vy: 0, energy: 100,
     state: 'perched', tree: 0, tx: 0, ty: 0, restT: 0, restNeed: 2,
-    phase: 0, circDir: 0, wingT: 0, flapping: false,
-    bumpT: 0, fade: 0, doneT: 0, emptyFlash: 0,
-    noLand: -1, prevFlap: true,
-    camX: 0, snapCam: true,
-    bugs: [], fx: [], conf: [],
-    input: { flap: false, left: false, right: false }
+    phase: 0, circDir: 0, wingT: 0, flapping: false, diving: false,
+    bumpT: 0, doneT: 0, emptyFlash: 0, blink: 0,
+    noLand: -1, prevFlap: true, prevTurn: 0,
+    input: { flap: false, left: false, right: false, dive: false }
   };
 }
 
-function perchOffset(p) { return mode === 2 ? (p.id ? 22 : -22) : 0; }
+function perchOffset(p) { return mode === 2 ? (p.id ? 24 : -24) : 0; }
+function partner(p) { return mode === 2 ? players[1 - p.id] : null; }
 
 function resetPlayer(p) {
   const t = level.trees[0];
@@ -280,11 +285,17 @@ function resetPlayer(p) {
   p.phase = 0;
   p.circDir = 0;
   p.noLand = -1;
-  p.bugs = makeBugs();
-  p.fx = [];
-  p.conf = [];
-  p.snapCam = true;
   p.prevFlap = true;
+  p.blink = 0;
+}
+
+function resetLevel() {
+  for (const p of players) resetPlayer(p);
+  bugs = makeBugs();
+  fx = [];
+  conf = [];
+  cam.snap = true;
+  allDoneT = 0;
 }
 
 function takeoff(p) {
@@ -310,9 +321,26 @@ function land(p, i) {
   sfx.land();
 }
 
-function spawnFx(p, x, y, kind, c) {
+// Zweispieler: abgestürzter Vogel taucht beim anderen wieder auf
+function respawnNear(p) {
+  const o = partner(p);
+  const { viewW } = vpScale(viewport());
+  p.state = 'fly';
+  p.x = Math.max(cam.x + viewW * 0.18, o.x - 220);
+  p.y = 170;
+  p.vy = 0;
+  p.phase = 0;
+  p.circDir = 0;
+  p.energy = Math.max(p.energy, 60);
+  p.blink = 1.6;
+  p.noLand = -1;
+  for (let i = 0; i < 12; i++) spawnFx(p.x, p.y, 'burst', i % 2 ? '#ffffff' : p.pal.ui);
+  sfx.take();
+}
+
+function spawnFx(x, y, kind, c) {
   const burst = kind === 'burst';
-  p.fx.push({
+  fx.push({
     x, y,
     vx: (Math.random() - 0.5) * (burst ? 260 : 30),
     vy: burst ? (Math.random() - 0.5) * 260 : -40 - Math.random() * 40,
@@ -322,11 +350,11 @@ function spawnFx(p, x, y, kind, c) {
   });
 }
 
-function startConfetti(p) {
+function startConfetti() {
   const cols = ['#ff5b4a', '#ffcc00', '#4cd964', '#3e8cff', '#ff5fd2', '#a66bff'];
-  p.conf = [];
-  for (let i = 0; i < 90; i++) {
-    p.conf.push({
+  conf = [];
+  for (let i = 0; i < 110; i++) {
+    conf.push({
       x: Math.random(), y: -Math.random() * 1.0,
       vx: (Math.random() - 0.5) * 0.08, vy: 0.15 + Math.random() * 0.2,
       rot: Math.random() * TAU, vr: (Math.random() - 0.5) * 8,
@@ -335,12 +363,17 @@ function startConfetti(p) {
   }
 }
 
+let fadeIn = false;
+
 function updatePlayer(p, dt) {
   const inp = p.input;
   const pressed = inp.flap && !p.prevFlap;
   p.prevFlap = inp.flap;
+  const turnKey = inp.left ? -1 : (inp.right ? 1 : 0);
+  const turnPressed = turnKey && turnKey !== p.prevTurn;
+  p.prevTurn = turnKey;
   if (p.emptyFlash > 0) p.emptyFlash -= dt;
-  if (p.state !== 'bump' && p.fade > 0) p.fade = Math.max(0, p.fade - dt * 1.8);
+  if (p.blink > 0) p.blink -= dt;
 
   // --- auf dem Baum ausruhen ---
   if (p.state === 'perched') {
@@ -348,19 +381,25 @@ function updatePlayer(p, dt) {
     p.y += (p.ty - p.y) * Math.min(1, dt * 10);
     p.restT += dt;
     p.flapping = false;
+    p.diving = false;
     if (p.energy < 100) {
       p.energy = Math.min(100, p.energy + REST_RATE * dt);
-      if (Math.random() < dt * 9) spawnFx(p, p.x + (Math.random() - 0.5) * 60, p.y - 5, 'spark');
+      if (Math.random() < dt * 9) spawnFx(p.x + (Math.random() - 0.5) * 60, p.y - 5, 'spark');
     }
     if ((pressed && p.restT > 0.35) || (p.energy >= 100 && p.restT > p.restNeed)) takeoff(p);
     return;
   }
 
-  // --- auf den Boden geplumpst: freundlich von vorn ---
+  // --- auf den Boden geplumpst ---
   if (p.state === 'bump') {
     p.bumpT += dt;
-    if (p.bumpT > 1.4) p.fade = Math.min(1, (p.bumpT - 1.4) / 0.5);
-    if (p.bumpT > 1.95) { resetPlayer(p); p.fade = 1; }
+    const o = partner(p);
+    const allDown = !o || o.state === 'bump';
+    if (allDown && p.bumpT > 1.4) { fade = Math.max(fade, Math.min(1, (p.bumpT - 1.4) / 0.5)); fadeIn = true; }
+    if (p.bumpT > 1.95) {
+      if (allDown) { resetLevel(); fade = 1; }   // alle unten: Level von vorn
+      else respawnNear(p);                       // sonst beim Partner weiterfliegen
+    }
     return;
   }
 
@@ -378,8 +417,8 @@ function updatePlayer(p, dt) {
   }
 
   // --- fliegen ---
-  const turnKey = inp.left ? -1 : (inp.right ? 1 : 0);
-  if (!p.circDir && turnKey) { p.circDir = turnKey; p.phase = 0; }
+  // Ein Knopfdruck = ein ganzer Kreis (gedrückt halten = weiterkreisen)
+  if (!p.circDir && turnPressed) { p.circDir = turnKey; p.phase = 0; }
   if (p.circDir) {
     p.phase += OMEGA * dt;
     if (p.phase >= TAU) {
@@ -387,16 +426,22 @@ function updatePlayer(p, dt) {
       else { p.phase = 0; p.circDir = 0; }
     }
   }
-  const vx = SPEED * Math.cos(p.phase);
+  const yaw = p.circDir * p.phase;
   const th = thermalAt(p.x);
 
   const flapping = inp.flap && p.energy > 0;
+  const diving = inp.dive && !flapping;
   if (inp.flap && p.energy <= 0) p.emptyFlash = 0.6;
   if (flapping) {
     p.vy -= 600 * dt;
     if (p.vy < -200) p.vy = -200;
     p.energy = Math.max(0, p.energy - FLAP_COST * dt);
     p.wingT += dt * 17;
+  } else if (diving) {
+    // Sturzflug: steil nach unten, kurz über dem Boden fängt er sich etwas ab
+    const k = clamp((groundY(p.x) - 70 - p.y) / 140, 0, 1);
+    const target = lerp(SINK, DIVE, k);
+    p.vy += (target - p.vy) * Math.min(1, dt * 4);
   } else {
     let target = SINK;
     if (th.f > 0) {
@@ -405,16 +450,16 @@ function updatePlayer(p, dt) {
     p.vy += (target - p.vy) * Math.min(1, dt * 2.5);
   }
   p.flapping = flapping;
+  p.diving = diving;
 
   // In der Thermik hilft der Wind ein wenig in die Mitte
   if (p.circDir && th.f > 0) p.x += (th.th.x - p.x) * 0.45 * dt;
 
-  p.x += vx * dt;
+  p.x += SPEED * (diving ? 1.15 : 1) * Math.cos(yaw) * dt;
   p.y += p.vy * dt;
   if (p.x < 60) p.x = 60;
   if (p.y < CEIL) { p.y = CEIL; if (p.vy < 0) p.vy = 0; }
 
-  // Abflug-Baum erst wieder freigeben, wenn der Vogel weg ist
   if (p.noLand >= 0) {
     const t = level.trees[p.noLand];
     if (Math.abs(p.x - t.x) > t.cr + 50) p.noLand = -1;
@@ -431,14 +476,14 @@ function updatePlayer(p, dt) {
   }
 
   // Insekten fangen
-  for (const b of p.bugs) {
+  for (const b of bugs) {
     if (!b.alive) continue;
     const q = bugPos(b);
     const dx = q.x - p.x, dy = q.y - p.y;
     if (dx * dx + dy * dy < 54 * 54) {
       b.alive = false;
       p.energy = Math.min(100, p.energy + BUG_ENERGY);
-      for (let i = 0; i < 10; i++) spawnFx(p, q.x, q.y, 'burst', i % 2 ? '#ffe14d' : b.c);
+      for (let i = 0; i < 10; i++) spawnFx(q.x, q.y, 'burst', i % 2 ? '#ffe14d' : b.c);
       sfx.bug();
     }
   }
@@ -449,7 +494,7 @@ function updatePlayer(p, dt) {
     p.doneT = 0;
     p.phase = 0;
     p.circDir = 0;
-    startConfetti(p);
+    for (let i = 0; i < 16; i++) spawnFx(p.x, p.y, 'burst', i % 2 ? '#ffd21f' : p.pal.ui);
     sfx.win();
     return;
   }
@@ -463,20 +508,31 @@ function updatePlayer(p, dt) {
     p.phase = 0;
     p.circDir = 0;
     p.flapping = false;
+    p.diving = false;
     sfx.bump();
   }
 }
 
-function updateFx(p, dt) {
-  for (let i = p.fx.length - 1; i >= 0; i--) {
-    const f = p.fx[i];
+// Zweispieler: niemand bremst den anderen aus. Die Kamera folgt dem
+// vorderen Vogel, wer zurückbleibt, wird vom Bildrand mitgenommen.
+function keepTogether() {
+  const minX = cam.x + 80;
+  for (const p of players) {
+    if (p.state === 'fly' && p.x < minX) p.x = minX;
+    if (p.state === 'perched' && p.tx < cam.x + 70) { p.tx = p.x = Math.max(p.x, minX); takeoff(p); }
+  }
+}
+
+function updateFx(dt) {
+  for (let i = fx.length - 1; i >= 0; i--) {
+    const f = fx[i];
     f.life += dt;
     f.x += f.vx * dt;
     f.y += f.vy * dt;
     f.vx *= 0.96; f.vy *= 0.96;
-    if (f.life > f.max) p.fx.splice(i, 1);
+    if (f.life > f.max) fx.splice(i, 1);
   }
-  for (const c of p.conf) {
+  for (const c of conf) {
     c.y += c.vy * dt;
     c.x += c.vx * dt + Math.sin(T * 2 + c.rot) * 0.03 * dt;
     c.rot += c.vr * dt;
@@ -485,151 +541,232 @@ function updateFx(p, dt) {
 }
 
 // ===================================================================
-//  Ansichten (ein oder zwei Bildschirmhälften)
+//  Ansicht und Kamera (ein gemeinsamer Bildschirm)
 // ===================================================================
-function viewports() {
-  if (mode === 2 && gameState === 'play') {
-    const h1 = Math.floor(H / 2);
-    return [{ x: 0, y: 0, w: W, h: h1 }, { x: 0, y: h1, w: W, h: H - h1 }];
-  }
-  return [{ x: 0, y: 0, w: W, h: H }];
-}
+function viewport() { return { x: 0, y: 0, w: W, h: H }; }
 function vpScale(vp) {
   const s = Math.min(vp.h / WORLD_H, vp.w / 560);
   return { s, oy: vp.h - WORLD_H * s, viewW: vp.w / s };
 }
-function updateCam(p, vp, dt) {
-  const { viewW } = vpScale(vp);
-  const target = p.x - viewW * (p.state === 'done' ? 0.5 : 0.3);
-  if (p.snapCam) { p.camX = target; p.snapCam = false; }
-  else p.camX += (target - p.camX) * Math.min(1, dt * 1.5);
+function updateCam(dt) {
+  const { viewW } = vpScale(viewport());
+  let target;
+  if (mode === 1) {
+    const p = players[0];
+    target = p.x - viewW * (p.state === 'done' ? 0.5 : 0.3);
+  } else {
+    const xs = players.filter(p => p.state !== 'bump').map(p => p.x);
+    if (!xs.length) xs.push(cam.x + viewW * 0.4);
+    const lead = Math.max(...xs), trail = Math.min(...xs);
+    target = players.every(p => p.state === 'done')
+      ? lead - viewW * 0.5
+      : Math.max((lead + trail) / 2 - viewW * 0.45, lead - viewW * 0.66);
+  }
+  if (cam.snap) { cam.x = target; cam.snap = false; }
+  else cam.x += (target - cam.x) * Math.min(1, dt * 1.5);
 }
 
 // ===================================================================
-//  Zeichnen: Vogel
+//  Zeichnen: Vogel in 3D
+//  Der Vogel besteht aus Teilen mit Raumkoordinaten (x vorn, y oben,
+//  z zur Kamera). Er wird gedreht (Kurs, Nicken, Querneigung), leicht
+//  von oben betrachtet und von hinten nach vorn gezeichnet.
 // ===================================================================
+const VIEW_EL = 0.36;   // Blick leicht von oben
+function makeProj(yaw, pitch, roll) {
+  const cy = Math.cos(yaw), sy = Math.sin(yaw);
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const cr = Math.cos(roll), sr = Math.sin(roll);
+  const ce = Math.cos(VIEW_EL), se = Math.sin(VIEW_EL);
+  return (x, y, z) => {
+    const y1 = y * cr - z * sr, z1 = y * sr + z * cr;           // Querneigung
+    const x2 = x * cp - y1 * sp, y2 = x * sp + y1 * cp;         // Nicken
+    const x3 = x2 * cy - z1 * sy, z3 = x2 * sy + z1 * cy;       // Kurs
+    const y4 = y2 * ce - z3 * se, z4 = y2 * se + z3 * ce;       // Blick von oben
+    return [x3, -y4, z4];
+  };
+}
+
+function poly(pts, col) {
+  ctx.fillStyle = col;
+  ctx.beginPath();
+  for (const q of pts) ctx.lineTo(q[0], q[1]);
+  ctx.closePath();
+  ctx.fill();
+}
+
+// Umriss eines Flügels: (Tiefe, Spannweite)
+const WING = [[12, 0], [7, 26], [-4, 52], [-16, 64], [-28, 58], [-30, 34], [-20, 0]];
+
 function drawBird(x, y, o) {
   const P = o.pal;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(o.sc * o.face, o.sc);
-  ctx.rotate(o.tilt || 0);
-  if (o.alpha != null) ctx.globalAlpha = o.alpha;
+  const pr = makeProj(o.yaw || 0, o.pitch || 0, o.roll || 0);
+  const items = [];
 
-  const wingPath = () => {
-    ctx.beginPath();
-    ctx.moveTo(10, -2);
-    ctx.bezierCurveTo(-4, -18, -30, -20, -48, -9);
-    ctx.bezierCurveTo(-32, -1, -14, 7, 10, 7);
-    ctx.closePath();
+  // Ellipsoid -> exakte Umriss-Ellipse auf dem Bildschirm
+  const ell = (cx, cy, cz, a, b, c, col, bias) => {
+    const m = pr(cx, cy, cz), u = pr(a, 0, 0), v = pr(0, b, 0), w = pr(0, 0, c);
+    const sxx = u[0] * u[0] + v[0] * v[0] + w[0] * w[0];
+    const sxy = u[0] * u[1] + v[0] * v[1] + w[0] * w[1];
+    const syy = u[1] * u[1] + v[1] * v[1] + w[1] * w[1];
+    const mid = (sxx + syy) / 2, d = Math.sqrt((sxx - syy) * (sxx - syy) / 4 + sxy * sxy);
+    const ang = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+    return { z: m[2] + (bias || 0), draw: () => E(m[0], m[1], Math.sqrt(mid + d), Math.sqrt(Math.max(0.5, mid - d)), col, ang) };
   };
 
-  // hinterer Flügel
-  if (!o.folded) {
-    ctx.save();
-    ctx.translate(4, -8);
-    ctx.rotate(o.wing * 0.9 + 0.1);
-    ctx.fillStyle = P.dark;
-    ctx.globalAlpha *= 0.75;
-    wingPath();
-    ctx.fill();
-    ctx.restore();
-  }
+  // Körper und Bauch
+  items.push(ell(0, 0, 0, 27, 19, 17, P.body, 0));
+  items.push(ell(6, -6, 0, 19, 12, 13, P.belly, 0.4));
 
-  // Schwanz
-  ctx.fillStyle = P.dark;
-  ctx.beginPath();
-  ctx.moveTo(-18, -4);
-  ctx.lineTo(-44, -16);
-  ctx.lineTo(-40, 0);
-  ctx.lineTo(-44, 12);
-  ctx.lineTo(-18, 6);
-  ctx.closePath();
-  ctx.fill();
+  // Schwanz (flacher Fächer)
+  const tail = [[-16, 3, -6], [-46, 8, -17], [-53, 6, 0], [-46, 8, 17], [-16, 3, 6]].map(q => pr(q[0], q[1], q[2]));
+  items.push({ z: pr(-38, 6, 0)[2] - 1, draw: () => poly(tail, P.dark) });
 
-  // Beine
-  if (o.folded) {
-    ctx.strokeStyle = '#ff9f1a';
-    ctx.lineWidth = 3.5;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(-4, 14); ctx.lineTo(-4, 22); ctx.lineTo(2, 23);
-    ctx.moveTo(6, 14); ctx.lineTo(6, 22); ctx.lineTo(12, 23);
-    ctx.stroke();
-  }
-
-  // Körper
-  E(0, 0, 27, 19, P.body);
-  E(5, 7, 18, 10, P.belly);
-  // Kopf
-  C(22, -12, 15, P.body);
-  // Schnabel
-  ctx.fillStyle = P.beak;
-  ctx.beginPath();
-  ctx.moveTo(33, -17);
-  ctx.lineTo(50, -10);
-  ctx.lineTo(33, -5);
-  ctx.closePath();
-  ctx.fill();
-  // Auge
-  if (o.dizzy) {
-    ctx.strokeStyle = '#222';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    for (let a = 0; a < TAU * 1.6; a += 0.3) {
-      const r = a * 1.0;
-      ctx.lineTo(27 + Math.cos(a + T * 6) * r * 0.6, -15 + Math.sin(a + T * 6) * r * 0.6);
+  // Flügel
+  const fold = o.fold || 0, th = o.theta || 0;
+  const sweep = fold * 1.1, sScale = 1 - 0.35 * fold;
+  for (const side of [-1, 1]) {
+    if (fold >= 1) {
+      // angelegter Flügel: flaches Oval an der Körperseite
+      items.push(ell(-7, 3, side * 13, 23, 12, 6, P.dark, 0.6));
+      continue;
     }
-    ctx.stroke();
-  } else {
-    C(27, -15, 6, '#fff');
-    C(28.5, -15, 3.3, '#222');
-    C(29.5, -16.3, 1.2, '#fff');
+    const wp = (c, s) => {
+      s *= sScale;
+      const X = c - s * Math.sin(sweep);
+      const L = s * Math.cos(sweep);
+      return pr(X + 2, 8 + L * Math.sin(th), side * (11 + L * Math.cos(th)));
+    };
+    const pts = WING.map(q => wp(q[0], q[1]));
+    const zc = pts.reduce((a, q) => a + q[2], 0) / pts.length;
+    const f1 = wp(-2, 14), f2 = wp(-14, 56), f3 = wp(-10, 10), f4 = wp(-24, 46);
+    items.push({
+      z: zc,
+      draw: () => {
+        poly(pts, side > 0 ? P.dark : P.dark);
+        ctx.strokeStyle = P.light;
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(f1[0], f1[1]); ctx.lineTo(f2[0], f2[1]);
+        ctx.moveTo(f3[0], f3[1]); ctx.lineTo(f4[0], f4[1]);
+        ctx.stroke();
+      }
+    });
   }
-  // Bäckchen
-  C(21, -5, 4, 'rgba(255,140,170,0.7)');
 
-  // vorderer Flügel
+  // Beine (nur beim Sitzen)
+  if (o.legs) {
+    items.push({
+      z: -0.5,
+      draw: () => {
+        ctx.strokeStyle = '#ff9f1a';
+        ctx.lineWidth = 3.5;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        for (const side of [-1, 1]) {
+          const a = pr(-2, -12, side * 7), b = pr(-3, -24, side * 7), c = pr(6, -25, side * 7);
+          ctx.beginPath();
+          ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]);
+          ctx.stroke();
+        }
+      }
+    });
+  }
+
+  // Kopf mit Schnabel, Augen und Bäckchen
+  const hx = 22, hy = 12, HR = 15;
+  const hc = pr(hx, hy, 0);
+  items.push({
+    z: hc[2] + 1,
+    draw: () => {
+      const tip = pr(hx + 29, hy - 1, 0);
+      const ring = [[0, 5.5, 0], [0, 0, 5.5], [0, -5.5, 0], [0, 0, -5.5]].map(q => pr(hx + 11 + q[0], hy - 1 + q[1], q[2]));
+      const beak = () => {
+        ctx.fillStyle = P.beak;
+        for (let i = 0; i < 4; i++) {
+          const a = ring[i], b = ring[(i + 1) % 4];
+          ctx.beginPath();
+          ctx.moveTo(tip[0], tip[1]); ctx.lineTo(a[0], a[1]); ctx.lineTo(b[0], b[1]);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.strokeStyle = 'rgba(160,90,0,0.5)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(tip[0], tip[1]);
+        const m1 = pr(hx + 11, hy - 1, 5.5), m2 = pr(hx + 11, hy - 1, -5.5);
+        ctx.lineTo(m1[2] > m2[2] ? m1[0] : m2[0], m1[2] > m2[2] ? m1[1] : m2[1]);
+        ctx.stroke();
+      };
+      const beakBehind = tip[2] < hc[2];
+      if (beakBehind) beak();
+      C(hc[0], hc[1], HR, P.body);
+      for (const side of [-1, 1]) {
+        const surf = (dx, dy, dz, r) => {
+          const n = Math.hypot(dx, dy, dz);
+          return pr(hx + dx / n * r, hy + dy / n * r, dz / n * r);
+        };
+        const ck = surf(0.25, -0.2, side * 0.95, HR);
+        const ckVis = (ck[2] - hc[2]) / HR;
+        if (ckVis > 0.1) C(ck[0], ck[1], 4 * (0.5 + 0.5 * ckVis), 'rgba(255,140,170,0.75)');
+        const e = surf(0.5, 0.38, side * 0.78, HR);
+        const vis = (e[2] - hc[2]) / HR;
+        if (vis > 0.05) {
+          const k = 0.45 + 0.55 * Math.min(1, vis * 1.3);
+          if (o.dizzy) {
+            ctx.strokeStyle = '#222';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(e[0], e[1], 4 * k, Math.PI * 0.1, Math.PI * 0.9);
+            ctx.stroke();
+          } else {
+            C(e[0], e[1], 6 * k, '#fff');
+            const pu = surf(0.68, 0.36, side * 0.62, HR + 1.5);
+            C(pu[0], pu[1], 3.4 * k, '#222');
+            C(pu[0] + 1, pu[1] - 1.3, 1.2 * k, '#fff');
+          }
+        }
+      }
+      if (!beakBehind) beak();
+    }
+  });
+
+  items.sort((a, b) => a.z - b.z);
   ctx.save();
-  if (o.folded) {
-    ctx.translate(4, -3);
-    ctx.rotate(-0.12);
-    ctx.scale(0.72, 0.72);
-  } else {
-    ctx.translate(2, -6);
-    ctx.rotate(o.wing);
-  }
-  ctx.fillStyle = P.dark;
-  wingPath();
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(-6, 0); ctx.lineTo(-28, -6);
-  ctx.moveTo(-10, 4); ctx.lineTo(-32, -1);
-  ctx.stroke();
-  ctx.restore();
-
+  ctx.translate(x, y);
+  ctx.scale(o.sc, o.sc);
+  if (o.alpha != null) ctx.globalAlpha = o.alpha;
+  for (const it of items) it.draw();
   ctx.restore();
 }
 
 function birdPose(p) {
-  const depth = Math.sin(p.phase) * p.circDir;      // -1 hinten .. +1 vorne
-  const c = Math.cos(p.phase);
-  const face = (c >= 0 ? 1 : -1) * Math.max(0.28, Math.abs(c));
-  let wing, folded = false, tilt = 0;
+  const d = p.circDir, ph = p.phase;
+  const depth = d * (1 - Math.cos(ph)) / 2;          // -1 hinten .. +1 vorne
+  const pose = {
+    pal: p.pal,
+    sc: 0.95 * (1 + 0.32 * depth),
+    yaw: d * ph,
+    pitch: 0, roll: 0,
+    theta: 0.12 + Math.sin(T * 2.2 + p.id) * 0.04,
+    fold: 0, legs: false, depth
+  };
   if (p.state === 'perched' || p.state === 'bump' || (p.state === 'done' && !p.flapping)) {
-    folded = true; wing = 0;
+    pose.fold = 1; pose.theta = -1.2; pose.legs = true;
   } else if (p.flapping) {
-    wing = Math.sin(p.wingT) * 1.0;
-  } else {
-    wing = 0.28 + Math.sin(T * 2.2 + p.id) * 0.05;
+    pose.theta = 0.25 + Math.sin(p.wingT) * 0.85;
+  } else if (p.diving) {
+    pose.fold = 0.75; pose.theta = 0.3;
   }
-  if (p.state === 'fly') tilt = clamp(p.vy / 420, -0.45, 0.4);
-  return { pal: p.pal, sc: 0.95 * (1 + 0.3 * depth), face, tilt, wing, folded, depth };
+  if (p.state === 'fly') {
+    pose.pitch = clamp(-p.vy / 380, -0.75, 0.45);
+    if (d) pose.roll = d * 0.5 * Math.min(1, Math.sin(ph / 2) * 3);
+  }
+  return pose;
 }
 
-function drawPlayer(p, alpha) {
+function drawPlayer(p) {
   const pose = birdPose(p);
   let y = p.y;
   if (p.state === 'bump') y -= Math.abs(Math.sin(p.bumpT * 9)) * 26 * Math.exp(-p.bumpT * 2.5);
@@ -638,23 +775,25 @@ function drawPlayer(p, alpha) {
   // Schatten auf dem Boden
   if (p.state === 'fly') {
     const gy = groundY(p.x);
-    const hgt = gy - p.y;
-    const k = clamp(1 - hgt / 650, 0.15, 1);
-    E(p.x, gy + 4, 34 * k * pose.sc, 8 * k, 'rgba(0,60,0,' + (0.22 * k * (alpha || 1)) + ')');
+    const k = clamp(1 - (gy - p.y) / 650, 0.15, 1);
+    E(p.x, gy + 4, 34 * k * pose.sc, 8 * k, 'rgba(0,60,0,' + (0.22 * k) + ')');
   }
 
-  pose.alpha = alpha;
+  if (p.blink > 0) pose.alpha = 0.45 + 0.55 * (Math.floor(T * 10) % 2);
   pose.dizzy = p.state === 'bump';
   drawBird(p.x, y, pose);
 
-  if (p.state === 'bump' && alpha === 1) {
+  if (p.state === 'bump') {
     for (let i = 0; i < 3; i++) {
       const a = T * 4 + i * TAU / 3;
       star(p.x + 22 + Math.cos(a) * 30, y - 38 + Math.sin(a) * 9, 9, '#ffd21f');
     }
   }
+  // wartender Sieger: hüpfender Stern über dem Kopf
+  if (p.state === 'done' && !p.flapping && mode === 2) {
+    star(p.x, p.y - 48 - Math.abs(Math.sin(T * 4)) * 10, 13, '#ffd21f');
+  }
 }
-
 // ===================================================================
 //  Zeichnen: Welt
 // ===================================================================
@@ -926,7 +1065,7 @@ function drawBug(b) {
   ctx.restore();
 }
 
-function drawWorld(vp, camX, me) {
+function drawWorld(vp, camX, birds) {
   const { s, oy, viewW } = vpScale(vp);
   ctx.save();
   ctx.beginPath();
@@ -953,24 +1092,23 @@ function drawWorld(vp, camX, me) {
   const vis = (x, m) => x > camX - m && x < camX + viewW + m;
 
   for (const th of level.thermals) if (vis(th.x, 260)) drawThermal(th);
-  if (vis(LEVEL_LEN, 700)) drawFinishBack();
-  drawGround(camX, viewW);
-  for (const t of level.trees) if (vis(t.x, 160)) drawTree(t);
   const finVis = vis(LEVEL_LEN, 700);
+  if (finVis) drawFinishBack();
+  drawGround(camX, viewW);
+
+  // Vögel, die beim Kreisen nach hinten fliegen, verschwinden hinter den Bäumen
+  const behind = birds.filter(b => b.depth < -0.25), front = birds.filter(b => b.depth >= -0.25);
+  for (const b of behind) b.draw();
+  for (const t of level.trees) if (vis(t.x, 160)) drawTree(t);
   if (finVis) { drawFinishFront(); drawNest(false); }
 
-  if (me) for (const b of me.bugs) if (b.alive && vis(b.hx, 120)) drawBug(b);
-
-  for (const p of players) if (p !== me) drawPlayer(p, 0.55);
-  if (me) {
-    drawPlayer(me, 1);
-    for (const f of me.fx) {
-      const a = 1 - f.life / f.max;
-      ctx.globalAlpha = a;
-      star(f.x, f.y, f.r, f.c);
-    }
-    ctx.globalAlpha = 1;
+  for (const b of bugs) if (b.alive && vis(b.hx, 120)) drawBug(b);
+  for (const b of front) b.draw();
+  for (const f of fx) {
+    ctx.globalAlpha = 1 - f.life / f.max;
+    star(f.x, f.y, f.r, f.c);
   }
+  ctx.globalAlpha = 1;
   if (finVis) drawNest(true);
 
   ctx.restore();
@@ -980,47 +1118,68 @@ function drawWorld(vp, camX, me) {
 // ===================================================================
 //  Anzeige (Energie, Strecke, Knöpfe)
 // ===================================================================
-function hudLayout(vp) {
-  const hs = clamp(Math.min(vp.h / 680, vp.w / 1000), 0.55, 1.25);
+function hudLayout() {
+  const hs = clamp(Math.min(H / 680, W / 1000), 0.55, 1.25);
   const pad = 14 * hs + 4;
-  const eH = 30 * hs, eW = 210 * hs, ex = pad + 46 * hs, ey = pad + 4 * hs;
-  const hr = 24 * hs, hx = vp.w - pad - hr, hy = ey + eH / 2;
-  let px0 = ex + eW + 40 * hs, px1 = hx - hr - 40 * hs, py = ey + eH / 2;
-  if (px1 - px0 < 220 * hs) { px0 = pad + 24 * hs; px1 = vp.w - pad - 40 * hs; py = ey + eH + 36 * hs; }
-  return { hs, pad, eH, eW, ex, ey, hr, hx, hy, px0, px1, py };
+  const eH = 28 * hs, eW = (mode === 2 ? 170 : 210) * hs;
+  const hr = 24 * hs, hx = W - pad - hr, ey = pad + 4 * hs, hy = ey + eH / 2;
+  const bars = [{ x: pad + 46 * hs, y: ey }];
+  if (mode === 2) bars.push({ x: hx - hr - 24 * hs - eW, y: ey });
+  let px0 = bars[0].x + eW + 40 * hs;
+  let px1 = mode === 2 ? bars[1].x - 46 * hs - 40 * hs : hx - hr - 40 * hs;
+  let py = hy;
+  if (px1 - px0 < 220 * hs) { px0 = pad + 24 * hs; px1 = W - pad - 40 * hs; py = ey + eH + 38 * hs; }
+  return { hs, pad, eH, eW, hr, hx, hy, bars, px0, px1, py };
 }
-function touchButtons(vp) {
-  const L = hudLayout(vp);
-  const r = 46 * L.hs + 6;
-  return {
-    r,
-    lx: vp.x + L.pad + r + 4, ly: vp.y + vp.h - L.pad - r - 4,
-    rx: vp.x + vp.w - L.pad - r - 4, ry: vp.y + vp.h - L.pad - r - 4
-  };
+
+function touchZones() {
+  if (mode === 2) return [{ x: 0, w: W / 2, pl: 0 }, { x: W / 2, w: W - W / 2, pl: 1 }];
+  return [{ x: 0, w: W, pl: 0 }];
+}
+function touchButtons(zone) {
+  const L = hudLayout();
+  const r = Math.min(44 * L.hs + 6, zone.w / 7.5);
+  const y = H - L.pad - r - 4;
+  return [
+    { act: 'left', x: zone.x + L.pad + r + 4, y, r },
+    { act: 'dive', x: zone.x + L.pad + r * 3.5 + 4, y, r },
+    { act: 'right', x: zone.x + zone.w - L.pad - r - 4, y, r }
+  ];
 }
 
 function drawCircleArrow(x, y, r, dir, active) {
-  C(x, y, r, active ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0.45)');
-  ctx.strokeStyle = 'rgba(40,90,140,0.85)';
+  C(x, y, r, active ? 'rgba(255,255,255,0.8)' : 'rgba(255,255,255,0.45)');
+  const col = 'rgba(40,90,140,0.85)';
+  ctx.strokeStyle = col;
+  ctx.fillStyle = col;
   ctx.lineWidth = r * 0.16;
   ctx.lineCap = 'round';
-  const rr2 = r * 0.5;
-  const a0 = -Math.PI * 0.5 + 0.5, a1 = -Math.PI * 0.5 + TAU - 0.5;
   ctx.save();
   ctx.translate(x, y);
-  if (dir > 0) ctx.scale(-1, 1);
-  ctx.beginPath();
-  ctx.arc(0, 0, rr2, a0, a1);
-  ctx.stroke();
-  // Pfeilspitze am Anfang (gegen den Uhrzeigersinn)
-  const hx = Math.cos(a0) * rr2, hy = Math.sin(a0) * rr2;
-  ctx.fillStyle = 'rgba(40,90,140,0.85)';
-  ctx.beginPath();
-  ctx.moveTo(hx + r * 0.22, hy - r * 0.02);
-  ctx.lineTo(hx - r * 0.12, hy - r * 0.24);
-  ctx.lineTo(hx - r * 0.1, hy + r * 0.22);
-  ctx.closePath();
-  ctx.fill();
+  if (dir === 0) {
+    // Pfeil nach unten (Sturzflug)
+    ctx.beginPath();
+    ctx.moveTo(0, -r * 0.45); ctx.lineTo(0, r * 0.15);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.3, r * 0.08); ctx.lineTo(r * 0.3, r * 0.08); ctx.lineTo(0, r * 0.48);
+    ctx.closePath();
+    ctx.fill();
+  } else {
+    const rr2 = r * 0.5;
+    const a0 = -Math.PI * 0.5 + 0.5, a1 = -Math.PI * 0.5 + TAU - 0.5;
+    if (dir > 0) ctx.scale(-1, 1);
+    ctx.beginPath();
+    ctx.arc(0, 0, rr2, a0, a1);
+    ctx.stroke();
+    const hx = Math.cos(a0) * rr2, hy = Math.sin(a0) * rr2;
+    ctx.beginPath();
+    ctx.moveTo(hx + r * 0.22, hy - r * 0.02);
+    ctx.lineTo(hx - r * 0.12, hy - r * 0.24);
+    ctx.lineTo(hx - r * 0.1, hy + r * 0.22);
+    ctx.closePath();
+    ctx.fill();
+  }
   ctx.restore();
 }
 
@@ -1034,37 +1193,44 @@ function drawFlagIcon(x, y, s) {
   }
 }
 
-function drawHUD(vp, p) {
-  const L = hudLayout(vp);
+function drawEnergy(L, bar, p) {
   const hs = L.hs;
-  ctx.save();
-  ctx.translate(vp.x, vp.y);
-
-  // ---- Energieleiste ----
-  ctx.save();
-  ctx.translate(L.pad + 20 * hs, L.ey + L.eH / 2);
-  ctx.scale(hs * 0.95, hs * 0.95);
-  drawBug({ hx: 0, hy: 0, p: 0, a: 0, b: 0, kind: 1, c: '#ffd21f' });
-  ctx.restore();
-
+  const ix = bar.x - 26 * hs, iy = bar.y + L.eH / 2;
+  if (mode === 2) {
+    C(ix, iy, 19 * hs, 'rgba(255,255,255,0.7)');
+    drawBird(ix - 2 * hs, iy + 3 * hs, { pal: p.pal, sc: 0.36 * hs, yaw: 0.5, theta: 0.3 });
+  } else {
+    ctx.save();
+    ctx.translate(ix + 6 * hs, iy);
+    ctx.scale(hs * 0.95, hs * 0.95);
+    drawBug({ hx: 0, hy: 0, p: 0, a: 0, b: 0, kind: 1, c: '#ffd21f' });
+    ctx.restore();
+  }
   ctx.fillStyle = 'rgba(0,40,80,0.18)';
-  rr(L.ex, L.ey + 4 * hs, L.eW, L.eH, L.eH / 2); ctx.fill();
+  rr(bar.x, bar.y + 4 * hs, L.eW, L.eH, L.eH / 2); ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
-  rr(L.ex, L.ey, L.eW, L.eH, L.eH / 2); ctx.fill();
+  rr(bar.x, bar.y, L.eW, L.eH, L.eH / 2); ctx.fill();
   const e = p.energy / 100;
   const col = p.energy > 50 ? '#4cd964' : (p.energy > 20 ? '#ffcc00' : '#ff4d4d');
   if (e > 0.005) {
     ctx.fillStyle = col;
-    rr(L.ex + 4 * hs, L.ey + 4 * hs, (L.eW - 8 * hs) * e, L.eH - 8 * hs, (L.eH - 8 * hs) / 2);
+    rr(bar.x + 4 * hs, bar.y + 4 * hs, (L.eW - 8 * hs) * e, L.eH - 8 * hs, (L.eH - 8 * hs) / 2);
     ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,0.35)';
-    rr(L.ex + 8 * hs, L.ey + 6 * hs, Math.max(0, (L.eW - 16 * hs) * e), (L.eH - 8 * hs) * 0.35, 4 * hs);
+    rr(bar.x + 8 * hs, bar.y + 6 * hs, Math.max(0, (L.eW - 16 * hs) * e), (L.eH - 8 * hs) * 0.35, 4 * hs);
     ctx.fill();
   }
   const flash = p.emptyFlash > 0 && Math.floor(T * 8) % 2 === 0;
-  ctx.strokeStyle = flash ? '#ff3030' : '#ffffff';
+  ctx.strokeStyle = flash ? '#ff3030' : (mode === 2 ? p.pal.ui : '#ffffff');
   ctx.lineWidth = (flash ? 5 : 3) * hs;
-  rr(L.ex, L.ey, L.eW, L.eH, L.eH / 2); ctx.stroke();
+  rr(bar.x, bar.y, L.eW, L.eH, L.eH / 2); ctx.stroke();
+}
+
+function drawHUD() {
+  const L = hudLayout();
+  const hs = L.hs;
+
+  players.forEach((p, i) => drawEnergy(L, L.bars[i], p));
 
   // ---- Strecke ----
   const bw = L.px1 - L.px0, bh = 20 * hs;
@@ -1072,18 +1238,17 @@ function drawHUD(vp, p) {
   rr(L.px0, L.py - bh / 2 + 4 * hs, bw, bh, bh / 2); ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
   rr(L.px0, L.py - bh / 2, bw, bh, bh / 2); ctx.fill();
-  const prog = clamp(p.x / LEVEL_LEN, 0, 1);
-  if (prog > 0.01) {
+  const lead = Math.max(...players.map(p => clamp(p.x / LEVEL_LEN, 0, 1)));
+  if (lead > 0.01) {
     const pg = ctx.createLinearGradient(L.px0, 0, L.px1, 0);
     pg.addColorStop(0, '#ffe14d');
     pg.addColorStop(1, '#ff8a2f');
     ctx.fillStyle = pg;
-    rr(L.px0 + 3 * hs, L.py - bh / 2 + 3 * hs, (bw - 6 * hs) * prog, bh - 6 * hs, (bh - 6 * hs) / 2);
+    rr(L.px0 + 3 * hs, L.py - bh / 2 + 3 * hs, (bw - 6 * hs) * lead, bh - 6 * hs, (bh - 6 * hs) / 2);
     ctx.fill();
   }
   for (let i = 1; i < level.trees.length; i++) {
-    const mx = L.px0 + bw * level.trees[i].x / LEVEL_LEN;
-    C(mx, L.py, 5.5 * hs, '#2a8f3e');
+    C(L.px0 + bw * level.trees[i].x / LEVEL_LEN, L.py, 5.5 * hs, '#2a8f3e');
   }
   for (const th of level.thermals) {
     const mx = L.px0 + bw * th.x / LEVEL_LEN;
@@ -1096,13 +1261,11 @@ function drawHUD(vp, p) {
     ctx.stroke();
   }
   drawFlagIcon(L.px1 + 6 * hs, L.py - 2 * hs, hs);
-  for (const o of players) {
-    if (o === p) continue;
-    const ox = L.px0 + bw * clamp(o.x / LEVEL_LEN, 0, 1);
-    C(ox, L.py + 15 * hs, 8 * hs, '#fff');
-    C(ox, L.py + 15 * hs, 6 * hs, o.pal.ui);
+  for (let i = players.length - 1; i >= 0; i--) {
+    const p = players[i];
+    drawBird(L.px0 + bw * clamp(p.x / LEVEL_LEN, 0, 1), L.py - 4 * hs + i * 10 * hs,
+      { pal: p.pal, sc: 0.4 * hs, yaw: 0, theta: 0.25 + Math.sin(T * 10 + i) * 0.6 });
   }
-  drawBird(L.px0 + bw * prog, L.py - 4 * hs, { pal: p.pal, sc: 0.42 * hs, face: 1, tilt: 0, wing: 0.3 + Math.sin(T * 10) * 0.3 });
 
   // ---- Haus-Knopf (zurück zum Start) ----
   C(L.hx, L.hy, L.hr, 'rgba(255,255,255,0.8)');
@@ -1121,45 +1284,38 @@ function drawHUD(vp, p) {
   ctx.fillStyle = '#fff';
   ctx.fillRect(L.hx - 3 * u, L.hy + 3 * u, 6 * u, 8 * u);
 
-  ctx.restore();
-
-  // ---- Touch-Knöpfe zum Kreisen ----
-  if (touchMode && p.state !== 'done') {
-    const tb = touchButtons(vp);
-    drawCircleArrow(tb.lx, tb.ly, tb.r, -1, p.input.left);
-    drawCircleArrow(tb.rx, tb.ry, tb.r, 1, p.input.right);
-  }
-
-  // Rahmen in Spielerfarbe (Zweispieler)
-  if (mode === 2) {
-    ctx.strokeStyle = p.pal.ui;
-    ctx.lineWidth = 6;
-    ctx.strokeRect(vp.x + 3, vp.y + 3, vp.w - 6, vp.h - 6);
+  // ---- Touch-Knöpfe ----
+  if (touchMode && allDoneT === 0) {
+    for (const z of touchZones()) {
+      const p = players[z.pl];
+      if (!p || p.state === 'done') continue;
+      for (const b of touchButtons(z)) {
+        drawCircleArrow(b.x, b.y, b.r, b.act === 'left' ? -1 : b.act === 'right' ? 1 : 0, p.input[b.act]);
+        if (mode === 2) C(b.x, b.y - b.r * 0.82, b.r * 0.14, p.pal.ui);
+      }
+    }
   }
 }
 
-function drawOverlay(vp, p) {
-  const hs = clamp(Math.min(vp.h / 680, vp.w / 1000), 0.5, 1.4);
-  if (p.fade > 0) {
-    ctx.fillStyle = 'rgba(235,248,255,' + p.fade + ')';
-    ctx.fillRect(vp.x, vp.y, vp.w, vp.h);
+function drawOverlay() {
+  const hs = clamp(Math.min(H / 680, W / 1000), 0.5, 1.4);
+  if (fade > 0) {
+    ctx.fillStyle = 'rgba(235,248,255,' + fade + ')';
+    ctx.fillRect(0, 0, W, H);
   }
-  if (p.state === 'done') {
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(vp.x, vp.y, vp.w, vp.h);
-    ctx.clip();
-    for (const c of p.conf) {
+  if (allDoneT > 0) {
+    for (const c of conf) {
       ctx.save();
-      ctx.translate(vp.x + c.x * vp.w, vp.y + c.y * vp.h);
+      ctx.translate(c.x * W, c.y * H);
       ctx.rotate(c.rot);
       ctx.fillStyle = c.c;
       ctx.fillRect(-7 * hs, -4 * hs, 14 * hs, 8 * hs);
       ctx.restore();
     }
-    const k = Math.min(1, p.doneT * 2.5);
+    const k = Math.min(1, allDoneT * 2.5);
     const sc = (0.3 + 0.7 * k) * (1 + 0.05 * Math.sin(T * 5));
-    ctx.translate(vp.x + vp.w * (mode === 2 ? 0.2 : 0.5), vp.y + vp.h * (mode === 2 ? 0.45 : 0.24));
+    ctx.save();
+    ctx.translate(W / 2, H * 0.26);
     ctx.scale(sc, sc);
     outlinedText('Ziel!', 0, 0, Math.round(130 * hs), '#ffd21f', '#ff6a00');
     ctx.restore();
@@ -1210,36 +1366,41 @@ function drawKey(x, y, w, h, label) {
   }
 }
 
-// Tasten-Gruppe: oben eine Taste, unten zwei
-function drawKeyGroup(cx, y, k, top, left, right, dotCol) {
+
+// Tasten-Gruppe: oben eine Taste, unten drei
+function drawKeyGroup(cx, y, k, top, bottom, dotCol) {
   const g = k * 0.12;
   if (top) drawKey(cx - k / 2, y, k, k * 0.85, top);
-  drawKey(cx - k - g / 2, y + k * 0.85 + g, k, k * 0.85, left);
-  drawKey(cx + g / 2, y + k * 0.85 + g, k, k * 0.85, right);
+  bottom.forEach((lab, i) => drawKey(cx - k * 1.5 - g + i * (k + g), y + k * 0.85 + g, k, k * 0.85, lab));
   if (dotCol) {
     C(cx - k * 1.45, y + k * 0.45, k * 0.24, '#fff');
     C(cx - k * 1.45, y + k * 0.45, k * 0.18, dotCol);
   }
 }
 
+// Vorführ-Vogel im Startbildschirm: segelt, flattert und fliegt Kreise
+const demo = { id: 0, pal: PAL[0], state: 'fly', phase: 0, circDir: 0, wingT: 0, flapping: false, diving: false, vy: 0 };
+function updateDemo(dt) {
+  const c = T % 8;
+  demo.circDir = c > 5 ? 1 : 0;
+  demo.phase = c > 5 ? (c - 5) / 3 * TAU : 0;
+  demo.flapping = c < 2.2;
+  demo.diving = c > 3.4 && c < 4.4;
+  demo.vy = demo.flapping ? -160 : demo.diving ? 200 : 30;
+  if (demo.flapping) demo.wingT += dt * 16;
+}
+
 let mouseX = -1, mouseY = -1;
 function renderMenu() {
-  const vp = { x: 0, y: 0, w: W, h: H };
+  const vp = viewport();
   const camX = 400 + (T * 140) % (LEVEL_LEN - 3000);
-  drawWorld(vp, camX, null);
-
-  // Vorführ-Vogel
   const { s, oy, viewW } = vpScale(vp);
-  ctx.save();
-  ctx.translate(0, oy);
-  ctx.scale(s, s);
-  const climbing = Math.cos(T * 1.2) > 0;
-  drawBird(viewW * 0.18, 300 - Math.sin(T * 1.2) * 70, {
-    pal: PAL[0], sc: 1, face: 1,
-    tilt: climbing ? -0.25 : 0.1,
-    wing: climbing ? Math.sin(T * 17) : 0.28
-  });
-  ctx.restore();
+  const pose = birdPose(demo);
+  const dy = 300 + Math.sin(T % 8 / 8 * TAU) * 60;
+  drawWorld(vp, camX, [{
+    depth: pose.depth,
+    draw: () => drawBird(camX + viewW * 0.17 + Math.sin(demo.phase) * 70, dy, pose)
+  }]);
 
   ctx.fillStyle = 'rgba(255,255,255,0.18)';
   ctx.fillRect(0, 0, W, H);
@@ -1260,38 +1421,35 @@ function renderMenu() {
     rr(0, 0, b.w, b.h, b.w * 0.08); ctx.stroke();
 
     const bs = b.w / 330;
-    const by = b.h * 0.38;
-    const wing = Math.sin(T * 14 + b.n) * 0.9;
+    const by = b.h * 0.36;
+    const th = (o) => 0.25 + Math.sin(T * 14 + o) * 0.85;
     if (b.n === 1) {
-      drawBird(b.w / 2, by, { pal: PAL[0], sc: bs * 1.15, face: 1, tilt: -0.1, wing });
+      drawBird(b.w / 2, by, { pal: PAL[0], sc: bs * 1.15, yaw: 0.35, pitch: 0.1, theta: th(1) });
     } else {
-      drawBird(b.w * 0.32, by - 6 * bs, { pal: PAL[0], sc: bs, face: 1, tilt: -0.1, wing });
-      drawBird(b.w * 0.70, by + 8 * bs, { pal: PAL[1], sc: bs, face: 1, tilt: -0.1, wing: Math.sin(T * 14 + 2) * 0.9 });
+      drawBird(b.w * 0.32, by - 6 * bs, { pal: PAL[0], sc: bs, yaw: 0.35, pitch: 0.1, theta: th(2) });
+      drawBird(b.w * 0.70, by + 8 * bs, { pal: PAL[1], sc: bs, yaw: 0.35, pitch: 0.1, theta: th(3.5) });
     }
-    // Start
     ctx.fillStyle = '#4cd964';
     rr(b.w * 0.2, b.h * 0.66, b.w * 0.6, b.h * 0.25, b.h * 0.125); ctx.fill();
     outlinedText('Start', b.w / 2, b.h * 0.785, Math.round(b.h * 0.17), '#fff', '#2a9d45');
     ctx.restore();
 
     // Tasten-Bilder
-    const k = b.kh * 0.4;
+    const k = b.kh * 0.36;
     const ky = b.y + b.h + b.kh * 0.12;
     if (b.n === 1) {
-      // Leertaste (breit) und Pfeile links/rechts
-      drawKey(b.x + b.w * 0.3 - k * 1.15, ky + k * 0.97, k * 2.3, k * 0.85, '');
-      drawKeyGroup(b.x + b.w * 0.74, ky, k, null, '←', '→', null, false);
+      drawKey(b.x + b.w * 0.27 - k * 1.15, ky + k * 0.97, k * 2.3, k * 0.85, '');
+      drawKeyGroup(b.x + b.w * 0.72, ky, k, null, ['←', '↓', '→'], null);
     } else {
-      drawKeyGroup(b.x + b.w * 0.3, ky, k, 'W', 'A', 'D', PAL[0].ui, false);
-      drawKeyGroup(b.x + b.w * 0.76, ky, k, '↑', '←', '→', PAL[1].ui, false);
+      drawKeyGroup(b.x + b.w * 0.28, ky, k, 'W', ['A', 'S', 'D'], PAL[0].ui);
+      drawKeyGroup(b.x + b.w * 0.76, ky, k, '↑', ['←', '↓', '→'], PAL[1].ui);
     }
   }
 }
 
 function replayButton() {
   const bw = Math.min(W * 0.34, 320, H * 0.6), bh = bw * 0.36;
-  const cy = mode === 2 ? H * 0.5 : H * 0.84;
-  return { x: (W - bw) / 2, y: cy - bh / 2, w: bw, h: bh };
+  return { x: (W - bw) / 2, y: H * 0.84 - bh / 2, w: bw, h: bh };
 }
 function drawReplay() {
   const b = replayButton();
@@ -1320,12 +1478,9 @@ function startGame(n) {
   mode = n;
   gameState = 'play';
   players = [];
-  for (let i = 0; i < n; i++) {
-    const p = makePlayer(i);
-    resetPlayer(p);
-    players.push(p);
-  }
-  allDoneT = 0;
+  for (let i = 0; i < n; i++) players.push(makePlayer(i));
+  resetLevel();
+  fade = 0;
   pointers.clear();
 }
 function goMenu() {
@@ -1347,12 +1502,10 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (e.code === 'Escape') { goMenu(); return; }
-  if (allDoneT > 2.5 && ['Space', 'Enter', 'KeyW', 'ArrowUp'].includes(e.code)) startGame(mode);
+  if (allDoneT > 2.5 && ['Space', 'Enter', 'KeyS', 'ArrowDown'].includes(e.code)) startGame(mode);
 });
 window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; pointers.clear(); });
-
-const inRect = (x, y, r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
 
 cv.addEventListener('pointerdown', (e) => {
   e.preventDefault();
@@ -1368,22 +1521,16 @@ cv.addEventListener('pointerdown', (e) => {
     return;
   }
 
-  const vps = viewports();
-  let i = vps.findIndex(v => y >= v.y && y < v.y + v.h);
-  if (i < 0) i = 0;
-  const vp = vps[i];
-  const L = hudLayout(vp);
-  if (Math.hypot(x - (vp.x + L.hx), y - (vp.y + L.hy)) < L.hr * 1.4) { goMenu(); return; }
-
+  const L = hudLayout();
+  if (Math.hypot(x - L.hx, y - L.hy) < L.hr * 1.4) { goMenu(); return; }
   if (allDoneT > 2.5) { startGame(mode); return; }
 
+  const zone = touchZones().find(z => x >= z.x && x < z.x + z.w) || touchZones()[0];
   let act = 'flap';
   if (touchMode) {
-    const tb = touchButtons(vp);
-    if (Math.hypot(x - tb.lx, y - tb.ly) < tb.r * 1.25) act = 'left';
-    else if (Math.hypot(x - tb.rx, y - tb.ry) < tb.r * 1.25) act = 'right';
+    for (const b of touchButtons(zone)) if (Math.hypot(x - b.x, y - b.y) < b.r * 1.2) act = b.act;
   }
-  pointers.set(e.pointerId, { pl: mode === 2 ? i : 0, act });
+  pointers.set(e.pointerId, { pl: zone.pl, act });
   try { cv.setPointerCapture(e.pointerId); } catch (_) {}
 });
 const endPointer = (e) => { pointers.delete(e.pointerId); };
@@ -1393,22 +1540,27 @@ cv.addEventListener('pointermove', (e) => { mouseX = e.clientX; mouseY = e.clien
 cv.addEventListener('contextmenu', (e) => e.preventDefault());
 
 function gatherInput() {
-  const ptr = [{ flap: false, left: false, right: false }, { flap: false, left: false, right: false }];
+  const blank = () => ({ flap: false, left: false, right: false, dive: false });
+  const ptr = [blank(), blank()];
   for (const a of pointers.values()) ptr[a.pl][a.act] = true;
   if (mode === 1) {
     players[0].input = {
-      flap: !!(keys.Space || keys.KeyW || keys.ArrowUp || ptr[0].flap),
+      // wie im Flugzeug: ziehen (runter) = steigen, drücken (hoch) = Sturzflug
+      flap: !!(keys.Space || keys.KeyS || keys.ArrowDown || ptr[0].flap),
+      dive: !!(keys.ArrowUp || keys.KeyW || ptr[0].dive),
       left: !!(keys.ArrowLeft || keys.KeyA || ptr[0].left),
       right: !!(keys.ArrowRight || keys.KeyD || ptr[0].right)
     };
   } else {
     players[0].input = {
-      flap: !!(keys.KeyW || keys.Space || ptr[0].flap),
+      flap: !!(keys.KeyS || keys.Space || ptr[0].flap),
+      dive: !!(keys.KeyW || ptr[0].dive),
       left: !!(keys.KeyA || ptr[0].left),
       right: !!(keys.KeyD || ptr[0].right)
     };
     players[1].input = {
-      flap: !!(keys.ArrowUp || ptr[1].flap),
+      flap: !!(keys.ArrowDown || ptr[1].flap),
+      dive: !!(keys.ArrowUp || ptr[1].dive),
       left: !!(keys.ArrowLeft || ptr[1].left),
       right: !!(keys.ArrowRight || ptr[1].right)
     };
@@ -1419,31 +1571,30 @@ function gatherInput() {
 //  Hauptschleife
 // ===================================================================
 function update(dt) {
-  if (gameState !== 'play') return;
+  if (gameState !== 'play') { updateDemo(dt); return; }
   gatherInput();
-  const vps = viewports();
-  players.forEach((p, i) => {
+  fadeIn = false;
+  for (const p of players) {
+    if (gameState !== 'play') break;
     updatePlayer(p, dt);
-    updateCam(p, vps[i], dt);
-    updateFx(p, dt);
-  });
-  if (players.every(p => p.state === 'done')) allDoneT += dt;
-  else allDoneT = 0;
+  }
+  updateCam(dt);
+  if (mode === 2) keepTogether();
+  updateFx(dt);
+  if (!fadeIn) fade = Math.max(0, fade - dt * 1.8);
+  if (players.every(p => p.state === 'done')) {
+    if (allDoneT === 0) startConfetti();
+    allDoneT += dt;
+  } else allDoneT = 0;
 }
 
 function render() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   if (gameState === 'menu') { renderMenu(); return; }
-  const vps = viewports();
-  players.forEach((p, i) => {
-    drawWorld(vps[i], p.camX, p);
-    drawOverlay(vps[i], p);
-    drawHUD(vps[i], p);
-  });
-  if (mode === 2) {
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(0, vps[1].y - 3, W, 6);
-  }
+  const birds = players.map(p => ({ depth: birdPose(p).depth, draw: () => drawPlayer(p) }));
+  drawWorld(viewport(), cam.x, birds);
+  drawOverlay();
+  drawHUD();
   if (allDoneT > 2.5) drawReplay();
 }
 
@@ -1461,7 +1612,7 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Für Tests
-window.__game = { get players() { return players; }, get state() { return gameState; }, level, startGame, LEVEL_LEN };
+window.__game = { get players() { return players; }, get bugs() { return bugs; }, get cam() { return cam; }, get state() { return gameState; }, level, startGame, LEVEL_LEN };
 </script>
 </body>
 </html>

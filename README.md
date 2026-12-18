@@ -27,3 +27,14 @@ Startseite mit unseren selbstgemachten Browserspielen für Kinder, veröffentlic
 - Keine Namen, Figuren oder Marken bekannter Spiele, Filme, Sportler oder Firmen.
 - Keine Inhalte von fremden Servern laden (keine Google Fonts, CDNs, Tracking, Werbung).
 - Keine Konten, Chats oder Käufe.
+
+## Spiele aktualisieren
+
+Die Spiele werden nicht automatisch übernommen. Neue Versionen holt man auf Zuruf:
+
+```sh
+python3 scripts/aktualisieren.py            # alle Spiele
+python3 scripts/aktualisieren.py vogelflug  # nur ein Spiel
+```
+
+Das Skript holt die neueste Version aus dem jeweiligen Spiele-Repo, ersetzt Google Fonts durch die lokalen Schriften und bricht ab, wenn ein Spiel noch etwas von fremden Servern lädt. Danach prüfen und committen. Ein neues Spiel wird in `SPIELE` im Skript und als Karte in `index.html` eingetragen.
