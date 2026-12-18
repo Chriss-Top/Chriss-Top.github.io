@@ -1,0 +1,23 @@
+@font-face{font-family:'Fredoka';src:url('fonts/Fredoka.woff2') format('woff2');font-weight:300 700;font-stretch:75% 125%;font-display:swap}
+:root{--bg:#fff8ec;--ink:#2b2a3a;--muted:#6b6878;--card:#ffffff;--line:#efe4d2;--accent:#ff7a59}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Fredoka','Trebuchet MS',system-ui,sans-serif;line-height:1.5}
+a{color:inherit}
+header{text-align:center;padding:48px 20px 16px}
+header h1{font-size:clamp(2rem,6vw,3.2rem);margin:0;font-weight:700}
+header p{color:var(--muted);font-size:1.15rem;margin:.4em 0 0}
+main{max-width:1040px;margin:0 auto;padding:24px 20px 48px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:20px}
+.card{display:flex;flex-direction:column;background:var(--card);border:2px solid var(--line);border-radius:22px;padding:22px;text-decoration:none;transition:transform .15s,box-shadow .15s}
+.card:hover,.card:focus-visible{transform:translateY(-4px);box-shadow:0 10px 24px rgba(0,0,0,.08);outline:none}
+.emoji{font-size:3rem;line-height:1}
+.card h2{margin:.4em 0 .2em;font-size:1.4rem}
+.card p{margin:0 0 .8em;color:var(--muted)}
+.tag{margin-top:auto;font-size:.9rem;color:var(--muted)}
+.play{display:inline-block;margin-top:12px;background:var(--accent);color:#fff;border-radius:999px;padding:8px 18px;font-weight:600;align-self:flex-start}
+.eltern{max-width:1040px;margin:0 auto;padding:0 20px 24px;color:var(--muted)}
+footer{text-align:center;padding:24px 20px 40px;color:var(--muted);font-size:.95rem}
+footer a{margin:0 10px}
+.text{max-width:760px;margin:0 auto;padding:32px 20px 48px}
+.text h1{margin-top:0}
+.back{display:inline-block;margin-bottom:16px}
