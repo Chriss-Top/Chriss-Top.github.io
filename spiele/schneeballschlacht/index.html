@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Schneeballschlacht</title>
 <meta name="claude:search" content="Ein winterliches Schneeballspiel für Kinder im Browser. Zuerst baut jeder aus Schneeblöcken eine Schneeburg, die mit echter Schwerkraft umkippen kann, dann werfen beide abwechselnd Schneebälle mit der Steinschleuder-Geste und versuchen, das Gesicht des Gegners zu treffen. Ähnlich wie Angry Birds, mit Physik, Schneemann-Computergegner oder zwei Spielern an einem Gerät.">
 <link rel="manifest" href="manifest.webmanifest">
@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Schneeball">
 <meta name="theme-color" content="#58b0e8">
 <style>@font-face{font-family:'Baloo 2';src:url('../../fonts/Baloo2.woff2') format('woff2');font-weight:400 800;font-display:swap}</style>
@@ -40,6 +40,9 @@ body:not(.ingame) #hud,body:not(.ingame) #tray{display:none}
 #score{background:rgba(255,255,255,.92);border-radius:16px;padding:2px 14px;font-weight:800;font-size:22px;box-shadow:0 3px 0 rgba(22,50,79,.15)}
 .ib{width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.92);box-shadow:0 3px 0 rgba(22,50,79,.15);display:grid;place-items:center;padding:0}
 .ib svg{width:24px;height:24px}
+#hud{margin-top:env(safe-area-inset-top,0px)}#tray{margin-top:env(safe-area-inset-top,0px)}
+#fsM{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:10px;z-index:5;width:52px;height:52px}#fsM svg{width:28px;height:28px}
+body.ingame #fsM,body.nofs .fsbtn{display:none}.fsOff,body.fs .fsOn{display:none}body.fs .fsOff{display:inline}
 
 #tray{position:fixed;top:66px;left:8px;right:8px;display:flex;flex-wrap:wrap;justify-content:center;align-items:stretch;gap:7px;pointer-events:none}
 #tray>*{pointer-events:auto}
@@ -121,6 +124,7 @@ kbd{display:inline-block;min-width:22px;padding:0 5px;margin:0 1px;border-radius
     <button class="ib" id="homeB" aria-label="Menü"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5M6 10v9h4.5v-5h3v5H18v-9" fill="none" stroke="#16324f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <div id="lvl">Level 1</div>
     <div id="score">0 : 0</div>
+    <button class="ib fsbtn" id="fsB" aria-label="Vollbild an oder aus"><svg viewBox="0 0 24 24" class="fsI"><path class="fsOn" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="#16324f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path class="fsOff" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" fill="none" stroke="#16324f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <button class="ib" id="sndB" aria-label="Ton an oder aus"><svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="#16324f"/><path id="sndW" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="#16324f" stroke-width="2.2" stroke-linecap="round"/><path id="sndX" class="hidden" d="M16 9.5l5 5M21 9.5l-5 5" stroke="#e5484d" stroke-width="2.4" stroke-linecap="round"/></svg></button>
   </div>
   <div class="badge r" id="b1"></div>
@@ -128,11 +132,12 @@ kbd{display:inline-block;min-width:22px;padding:0 5px;margin:0 1px;border-radius
 <div id="tray"></div>
 <div id="banner"></div>
 
+<button class="ib fsbtn" id="fsM" aria-label="Vollbild an oder aus"><svg viewBox="0 0 24 24" class="fsI"><path class="fsOn" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="#16324f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path class="fsOff" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" fill="none" stroke="#16324f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 <div id="menu" class="screen">
   <div class="card">
     <h1>Schneeballschlacht</h1>
     <p class="sub">Bau eine Schneeburg, wirf Schneebälle und triff das Gesicht! Schneesterne fangen oder schaufeln bringt neuen Schnee.</p>
-    <p class="ver">Version 12</p>
+    <p class="ver">Version 13</p>
     <div class="steps">
       <div><svg viewBox="0 0 70 70"><g fill="#fff" stroke="#7fb2d8" stroke-width="2.5"><rect x="10" y="44" width="24" height="18" rx="3"/><rect x="36" y="44" width="24" height="18" rx="3"/><rect x="23" y="24" width="24" height="18" rx="3"/></g><path d="M35 4v12m-5-5 5 5 5-5" fill="none" stroke="#2f7be0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Bauen</div>
       <div><svg viewBox="0 0 70 70"><g fill="#2f7be0"><circle cx="16" cy="42" r="2.5"/><circle cx="24" cy="30" r="2.5"/><circle cx="34" cy="22" r="2.5"/><circle cx="45" cy="20" r="2.5"/></g><circle cx="58" cy="24" r="8" fill="#fff" stroke="#7fb2d8" stroke-width="2.5"/><circle cx="12" cy="55" r="9" fill="#ffdcbf"/><path d="M3 53a9 9 0 0 1 18 0z" fill="#e5484d"/></svg>Werfen</div>
@@ -1004,15 +1009,35 @@ function kbSteer(dt){
   aim.vx=vx;aim.vy=vy;
 }
 
-$('m1').onclick=()=>{A();showLevels(1)};
-$('m2').onclick=()=>{A();showLevels(2)};
-$('m3').onclick=()=>{A();showLevels(3)};
+$('m1').onclick=()=>{A();autoFs();showLevels(1)};
+$('m2').onclick=()=>{A();autoFs();showLevels(2)};
+$('m3').onclick=()=>{A();autoFs();showLevels(3)};
 $('again').onclick=()=>{A();newRound()};
 $('next').onclick=()=>{A();const nl=LEVELS[level+1];if(nl&&(!nl.teamOnly||mode===3)){level++;newRound()}};
 $('home2').onclick=toMenu;
 $('homeB').onclick=()=>$('ask').classList.remove('hidden');
 $('askY').onclick=toMenu;
 $('askN').onclick=()=>$('ask').classList.add('hidden');
+/* ---------- fullscreen (mainly for tablets) ---------- */
+const DE=document.documentElement;
+const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
+const fsOK=!!(DE.requestFullscreen||DE.webkitRequestFullscreen)&&!matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches&&!navigator.standalone;
+let fsUserOff=false;
+function fsOn(){
+  try{
+    const r=DE.requestFullscreen?DE.requestFullscreen({navigationUI:'hide'}):DE.webkitRequestFullscreen();
+    // on phones/tablets that allow it, keep the game in landscape
+    Promise.resolve(r).then(()=>{try{screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}).catch(()=>{});
+  }catch(e){}
+}
+function fsOff(){try{(document.exitFullscreen||document.webkitExitFullscreen).call(document)}catch(e){}}
+function fsToggle(){A();if(fsEl()){fsUserOff=true;fsOff()}else{fsUserOff=false;fsOn()}}
+// touch devices go fullscreen by themselves when a game mode is chosen, unless the player switched it off
+function autoFs(){if(fsOK&&!FINE&&!fsEl()&&!fsUserOff)fsOn()}
+function fsSync(){document.body.classList.toggle('fs',!!fsEl());setTimeout(resize,60)}
+document.addEventListener('fullscreenchange',fsSync);document.addEventListener('webkitfullscreenchange',fsSync);
+document.body.classList.toggle('nofs',!fsOK);
+$('fsB').onclick=fsToggle;$('fsM').onclick=fsToggle;
 $('sndB').onclick=()=>{muted=!muted;$('sndW').classList.toggle('hidden',muted);$('sndX').classList.toggle('hidden',!muted);try{if(muted)speechSynthesis.cancel()}catch(e){}A()};
 
 /* ---------- drawing helpers ---------- */

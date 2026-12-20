@@ -20,6 +20,7 @@ Startseite mit unseren selbstgemachten Browserspielen für Kinder, veröffentlic
 | Mein Kätzchen | `spiele/mein-kaetzchen/` | Chriss-Top/katzenspiel (Google Fonts durch lokale Schrift ersetzt) |
 | Wolkenretter | `spiele/wolkenretter/` | Chriss-Top/hubschrauberspiel |
 | Ritterburg | `spiele/ritterburg/` | Chriss-Top/Ritterspiel (`Ritterburg.html`, ohne Kitzelburg) |
+| Laser-Werkstatt | `spiele/laser-werkstatt/` | Chriss-Top/Laserspiel |
 
 ## Regeln für neue Spiele
 
@@ -37,4 +38,4 @@ python3 scripts/aktualisieren.py            # alle Spiele
 python3 scripts/aktualisieren.py vogelflug  # nur ein Spiel
 ```
 
-Das Skript holt die neueste Version aus dem jeweiligen Spiele-Repo, ersetzt Google Fonts durch die lokalen Schriften und bricht ab, wenn ein Spiel noch etwas von fremden Servern lädt. Danach prüfen und committen. Ein neues Spiel wird in `SPIELE` im Skript und als Karte in `index.html` eingetragen.
+Das Skript holt die neueste Version aus dem jeweiligen Spiele-Repo (Branch mit dem neuesten Commit), ersetzt Google Fonts durch die lokalen Schriften und bricht ab, wenn ein Spiel noch etwas von fremden Servern lädt. Danach prüfen und committen. Ein neues Spiel wird in `SPIELE` im Skript und als Karte in `index.html` eingetragen.

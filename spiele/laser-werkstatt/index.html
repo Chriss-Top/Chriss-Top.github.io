@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Laser-Werkstatt</title>
+  <meta name="theme-color" content="#05060b">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Laser">
+  <link rel="icon" type="image/png" href="assets/icons/favicon.png">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <!-- manifest.webmanifest (Vollbild-App vom Startbildschirm) wird online von js/game.js eingebunden -->
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="spiel" tabindex="0"></canvas>
+
+  <!-- Keine ES-Module: läuft per Doppelklick direkt von der Festplatte. -->
+  <script src="js/lib/matter.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/welten.js"></script>
+  <script src="js/welten/1-werkstatt.js"></script>
+  <script src="js/welten/2-weltraum.js"></script>
+  <script src="js/welten/3-unterwasser.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/laser.js"></script>
+  <script src="js/physics.js"></script>
+  <script src="js/draw.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>

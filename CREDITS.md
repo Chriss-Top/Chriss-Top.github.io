@@ -7,7 +7,7 @@ Folgende fremde Bestandteile werden unter freien Lizenzen verwendet:
 |---|---|---|
 | Schrift **Fredoka** (The Fredoka Project Authors) | Startseite, Mein Kätzchen | SIL Open Font License 1.1, siehe `fonts/Fredoka-OFL.txt` |
 | Schrift **Baloo 2** (The Baloo 2 Project Authors) | Schneeballschlacht | SIL Open Font License 1.1, siehe `fonts/Baloo2-OFL.txt` |
-| **Matter.js** 0.20.0 (Liam Brummitt) | Schneeballschlacht | MIT-Lizenz, Hinweis im Kopf von `spiele/schneeballschlacht/lib/matter.min.js` |
+| **Matter.js** (Liam Brummitt) | Schneeballschlacht, Laser-Werkstatt | MIT-Lizenz, siehe Kopf von `spiele/schneeballschlacht/lib/matter.min.js` und `spiele/laser-werkstatt/js/lib/matter-LICENSE.txt` |
 
 Die Schriften wurden auf lateinische Zeichen reduziert und als WOFF2 lokal eingebunden.
 

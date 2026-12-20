@@ -4,6 +4,7 @@
 Aufruf:  python3 scripts/aktualisieren.py            (alle Spiele)
          python3 scripts/aktualisieren.py vogelflug  (nur ein Spiel)
 
+Genommen wird immer der Branch mit dem neuesten Commit (nicht nur main).
 Google Fonts werden durch die lokalen Schriften in fonts/ ersetzt.
 Bricht ab, wenn ein Spiel danach noch etwas von fremden Servern lädt.
 """
@@ -21,6 +22,8 @@ SPIELE = {
     "mein-kaetzchen":     ("katzenspiel",        {"index.html": "index.html"}),
     "wolkenretter":       ("hubschrauberspiel",  {"index.html": "index.html"}),
     "ritterburg":         ("Ritterspiel",        {"Ritterburg.html": "index.html"}),
+    "laser-werkstatt":    ("Laserspiel",         {"index.html": "index.html", "css": "css", "js": "js", "assets": "assets",
+                                                  "manifest.webmanifest": "manifest.webmanifest"}),
 }
 
 # Google-Fonts-Familie -> (Datei in fonts/, CSS-Zusatz)
@@ -60,10 +63,14 @@ def main():
         for ordner in auswahl:
             repo, dateien = SPIELE[ordner]
             quelle = Path(tmp) / repo
-            subprocess.run(["git", "clone", "-q", "--depth", "1",
+            subprocess.run(["git", "clone", "-q", "--depth", "1", "--no-single-branch",
                             f"https://github.com/Chriss-Top/{repo}.git", str(quelle)], check=True)
+            neuester = subprocess.run(["git", "-C", str(quelle), "for-each-ref", "--sort=-committerdate",
+                                       "--count=1", "--format=%(refname:short)", "refs/remotes/origin/"],
+                                      capture_output=True, text=True, check=True).stdout.strip()
+            subprocess.run(["git", "-C", str(quelle), "checkout", "-q", "--detach", neuester], check=True)
             stand = subprocess.run(["git", "-C", str(quelle), "log", "-1", "--format=%h %cs %s"],
-                                   capture_output=True, text=True).stdout.strip()
+                                   capture_output=True, text=True).stdout.strip() + f" [{neuester}]"
             ziel = ROOT / "spiele" / ordner
             for von, nach in dateien.items():
                 q, z = quelle / von, ziel / nach
