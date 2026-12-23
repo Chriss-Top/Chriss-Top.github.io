@@ -24,6 +24,9 @@ SPIELE = {
     "ritterburg":         ("Ritterspiel",        {"Ritterburg.html": "index.html"}),
     "laser-werkstatt":    ("Laserspiel",         {"index.html": "index.html", "css": "css", "js": "js", "assets": "assets",
                                                   "manifest.webmanifest": "manifest.webmanifest"}),
+    "laserflugzeug":      ("Laserflugzeug",      {"index.html": "index.html", "style.css": "style.css", "js": "js",
+                                                  "fonts": "fonts", "icons": "icons", "manifest.webmanifest": "manifest.webmanifest",
+                                                  "version.json": "version.json"}),
 }
 
 # Google-Fonts-Familie -> (Datei in fonts/, CSS-Zusatz)

@@ -21,6 +21,7 @@ Startseite mit unseren selbstgemachten Browserspielen für Kinder, veröffentlic
 | Wolkenretter | `spiele/wolkenretter/` | Chriss-Top/hubschrauberspiel |
 | Ritterburg | `spiele/ritterburg/` | Chriss-Top/Ritterspiel (`Ritterburg.html`, ohne Kitzelburg) |
 | Laser-Werkstatt | `spiele/laser-werkstatt/` | Chriss-Top/Laserspiel |
+| Laserflugzeug | `spiele/laserflugzeug/` | Chriss-Top/Laserflugzeug |
 
 ## Regeln für neue Spiele
 
