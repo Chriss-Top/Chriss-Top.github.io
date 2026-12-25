@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Weihnachtsflieger</title>
+<meta name="claude:search" content="Weihnachtliches Handyspiel nach dem Snake-Prinzip: Mit einem Laserpointer lenkt man ein kleines Flugzeug durch den Winterhimmel und sammelt Fußbälle mit Weihnachtsmützen. Kleine, mittlere und große Bälle verlängern Flügel, Rumpf oder verstärken den Antrieb. Seltene farbige Bälle machen schneller, größer oder färben Laser und Flugzeug um. Punktejagd mit Rekord, Vollbild, Touch-Steuerung, Schnee und Dorf im Abendlicht.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#123f78">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Weihnachtsflieger">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<style>@font-face{font-family:'Lilita One';src:url('../../fonts/LilitaOne.woff2') format('woff2');font-weight:400;font-display:swap}@font-face{font-family:'Nunito';src:url('../../fonts/Nunito.woff2') format('woff2');font-weight:200 1000;font-display:swap}</style>
+<style>
+:root{color-scheme:light;--red:#d3222f;--ink:#10294a;--snow:#fff;
+  --t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:#123f78;color:var(--ink);
+  font:600 16px/1.45 Nunito,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%}
+body{position:fixed;inset:0}
+canvas#sky{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+h1,h2,.num,button.go{font-family:"Lilita One","Arial Rounded MT Bold",system-ui,sans-serif;font-weight:400;line-height:1.05;margin:0}
+[hidden]{display:none!important}
+
+#hud{position:absolute;inset:0 0 auto;display:flex;justify-content:space-between;gap:8px;pointer-events:none;color:#fff;
+  padding:calc(10px + var(--t)) calc(14px + var(--r)) 0 calc(16px + var(--l));text-shadow:0 2px 0 #0c2c58}
+#score{font-size:44px;line-height:1}
+#sub{font-size:14px;font-weight:800;line-height:1.35}
+#hud nav{display:flex;gap:8px;pointer-events:auto}
+.ico{width:48px;height:48px;border:0;border-radius:50%;background:#0c2c58b0;color:#fff;padding:12px;cursor:pointer;touch-action:manipulation}
+.ico svg{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.ico[aria-pressed=true] .on,.ico[aria-pressed=false] .off{display:none}
+
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;pointer-events:none;
+  padding:calc(64px + var(--t)) calc(16px + var(--r)) calc(16px + var(--b)) calc(16px + var(--l))}
+.screen h1{font-size:clamp(38px,11.5vw,60px);color:#fff;text-align:center;text-shadow:0 3px 0 #0c2c58}
+.panel{pointer-events:auto;width:100%;max-width:440px;max-height:100%;overflow:auto;background:var(--snow);border-radius:26px;padding:18px;text-align:center;box-shadow:0 8px 0 #0c2c5866}
+.panel p{margin:0 0 12px}
+.panel h2{font-size:32px;margin-bottom:4px}
+.kinds.tints{grid-template-columns:repeat(4,minmax(0,1fr));align-items:start;margin-bottom:12px}
+.kinds.tints canvas{width:44px;height:44px}
+.kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;list-style:none;margin:0 0 14px;padding:0;align-items:end}
+.kinds canvas{display:block;margin:0 auto 2px;width:76px;height:76px}
+.kinds b{display:block;font-weight:800;line-height:1.2}
+.kinds span{display:block;font-size:14px;line-height:1.25}
+button.go{width:100%;min-height:58px;border:0;border-radius:18px;background:var(--red);color:#fff;font-size:25px;cursor:pointer;box-shadow:0 5px 0 #8c111c;touch-action:manipulation}
+button.go:active{transform:translateY(4px);box-shadow:0 1px 0 #8c111c}
+button:focus-visible{outline:3px solid #ffd45c;outline-offset:3px}
+button:disabled{opacity:.6}
+.center{justify-content:center}
+@media(max-height:700px) and (orientation:portrait){
+  #start{padding-top:calc(60px + var(--t));padding-bottom:calc(10px + var(--b))}#start h1{font-size:clamp(28px,10vw,40px)}#start .panel{padding:12px 14px}
+  #start p{margin-bottom:6px;line-height:1.3}#start .kinds:not(.tints) canvas{width:52px;height:52px}.kinds.tints canvas{width:36px;height:36px}#start .kinds{margin-bottom:6px}
+  #start button.go{min-height:50px}
+}
+#final{font-size:76px;color:var(--red)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 16px;font-size:14px}
+.stats .num{display:block;font-size:25px}
+@media(orientation:landscape) and (max-height:520px){
+  .screen{flex-direction:row;align-items:center;gap:20px;padding-top:calc(12px + var(--t))}
+  #start{padding-right:calc(132px + var(--r))}
+  .screen h1{flex:1;font-size:40px}.panel{flex:0 1 400px;padding:12px 16px}
+  .kinds canvas,.kinds.tints canvas{width:38px;height:38px}.kinds,.kinds.tints{margin-bottom:5px}.panel p{margin-bottom:4px;line-height:1.3}
+  #start{padding-bottom:calc(12px + var(--b))}#start .panel{flex-basis:min(400px,55vw)}#start h1{font-size:clamp(18px,3.5vw,34px)}
+  #final{font-size:52px}.stats{margin-bottom:8px}button.go{min-height:48px}
+}
+</style>
+</head>
+<body>
+<canvas id="sky" aria-label="Spielfeld"></canvas>
+
+<div id="hud">
+  <div><div id="score" class="num" hidden>0</div><div id="sub" hidden></div></div>
+  <nav>
+    <button class="ico" id="mute" aria-label="Ton aus" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h4l5 4v-13l-5 4z"/><path class="on" d="M16.5 9a4.5 4.5 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="off" d="M17 9.5l5 5m0-5l-5 5"/></svg></button>
+    <button class="ico" id="full" aria-label="Vollbild" aria-pressed="false"><svg viewBox="0 0 24 24"><path class="on" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="off" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button>
+    <button class="ico" id="pause" aria-label="Pause" hidden><svg viewBox="0 0 24 24"><path d="M8.5 5v14M15.5 5v14"/></svg></button>
+  </nav>
+</div>
+
+<section class="screen" id="start">
+  <h1>Weihnachts&shy;flieger</h1>
+  <div class="panel">
+    <p>Zieh den Laserpunkt mit dem Finger. Das Flugzeug fliegt ihm hinterher.</p>
+    <ul class="kinds">
+      <li><canvas data-k="0"></canvas><b>Klein</b><span>längere Flügel<br>10 Punkte</span></li>
+      <li><canvas data-k="1"></canvas><b>Mittel</b><span>Rumpf + Flügel<br>20 Punkte</span></li>
+      <li><canvas data-k="2"></canvas><b>Groß</b><span>mehr Antrieb<br>50 Punkte</span></li>
+    </ul>
+    <ul class="kinds tints" aria-label="Seltene farbige Bälle">
+      <li><canvas data-k="1" data-t="rot"></canvas><span>schneller</span></li>
+      <li><canvas data-k="1" data-t="lila"></canvas><span>lila Laser</span></li>
+      <li><canvas data-k="1" data-t="gruen"></canvas><span>grünes Flugzeug</span></li>
+      <li><canvas data-k="1" data-t="blau"></canvas><span>größer</span></li>
+    </ul>
+    <p>Flieg nicht in dein eigenes Flugzeug!</p>
+    <button class="go" id="play">Losfliegen</button>
+  </div>
+</section>
+
+<section class="screen center" id="paused" hidden>
+  <div class="panel"><h2>Pause</h2><p>Dein Flugzeug wartet in der Luft.</p><button class="go" id="resume">Weiterfliegen</button></div>
+</section>
+
+<section class="screen center" id="fullHelp" hidden>
+  <div class="panel"><h2>Vollbild</h2>
+    <p>Dieser Browser kann nicht auf Knopfdruck ins Vollbild wechseln. So klappt es auf dem iPhone:</p>
+    <p>In Safari auf „Teilen“ tippen, „Zum Home-Bildschirm“ wählen und das Spiel dann über das neue Symbol starten.</p>
+    <button class="go" id="helpOk">Verstanden</button></div>
+</section>
+
+<section class="screen center" id="over" hidden>
+  <div class="panel">
+    <h2 id="overTitle">Bruchlandung!</h2>
+    <div id="final" class="num">0</div>
+    <p id="bestLine"></p>
+    <div class="stats">
+      <div><span class="num" id="sLen"></span>Länge</div>
+      <div><span class="num" id="sWing"></span>Spannweite</div>
+      <div><span class="num" id="sPow"></span>Antrieb</div>
+    </div>
+    <button class="go" id="again">Nochmal fliegen</button>
+  </div>
+</section>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const cv = $('sky'), cx = cv.getContext('2d');
+const TAU = Math.PI * 2;
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/* ---------- Spielwerte: hier lässt sich alles einstellen ---------- */
+const KINDS = [
+  { r: 11, pts: 10, weight: 45, text: 'Flügel' },
+  { r: 18, pts: 20, weight: 35, text: 'Rumpf + Flügel' },
+  { r: 29, pts: 50, weight: 20, text: 'Antrieb' }
+];
+// Farbige Bälle sind die Ausnahme. Ihre Wirkung kommt zur Größe dazu und hält bis zum Ende der Runde.
+const TINTS = {
+  rot:   { ball: '#f0444f', text: 'Schneller!' },
+  lila:  { ball: '#a55bea', text: 'Lila Laser!', once: true },
+  gruen: { ball: '#3fbf6c', text: 'Grünes Flugzeug!', once: true },
+  blau:  { ball: '#4a9dff', text: 'Größer!' }
+};
+const TINT_CHANCE = .2;     // höchstens einer gleichzeitig am Himmel
+const turboFor = n => 80 * (1 - Math.exp(-n / 3));              // n = rote Bälle
+const sizeFor  = n => 1 + .9 * (1 - Math.exp(-n / 6));          // n = blaue Bälle
+const BALLS = 4;            // Bälle gleichzeitig am Himmel
+const COMBO_TIME = 2.6;     // Sekunden bis die Serie abreißt
+const COMBO_MAX = 5;
+const NECK = 70;            // so weit hinter der Nase zählt kein Zusammenstoß
+const lenFor   = n => 34 + 13 * n;                              // n = mittlere Bälle
+const wingFor  = w => 13 + 47 * (1 - Math.exp(-w / 16));        // w = kleine + mittlere
+const speedFor = p => 105 + 130 * (1 - Math.exp(-p / 7));       // p = große
+const zoomFor  = n => 1 / (1 + Math.min(.7, n * .018));         // Himmel wird mit der Zeit größer
+
+/* ---------- Zustand ---------- */
+let mode = 'demo';          // demo | play | pause | crash | over
+let vw = 0, vh = 0, dpr = 1, S = 1, zoom = 1, insetT = 0;
+let plane, balls = [], bits = [], notes = [], score = 0, combo = 0, comboT = 0, clock = 0, shake = 0, crashT = 0;
+const laser = { x: 0, y: 0, held: false };                      // Bildschirm-Pixel
+let best = 0, muted = false;
+try { best = +localStorage.getItem('wf-best') || 0; muted = localStorage.getItem('wf-mute') === '1'; } catch (e) {}
+
+function newPlane(med = 0, small = 0, big = 0) {
+  const p = { x: 0, y: 40, a: -Math.PI / 2, med, small, big, len: lenFor(med), wing: wingFor(med + small), trail: [], spine: [], g: 1, rot: 0, lila: 0, gruen: 0, blau: 0 };
+  for (let d = p.len + 20; d >= 0; d -= 3) p.trail.push({ x: p.x, y: p.y + d });
+  buildSpine(p);
+  return p;
+}
+
+/* Welt: Mittelpunkt = Bildschirmmitte, S = Pixel pro Einheit */
+const toWorld = (x, y) => ({ x: (x - vw / 2) / S, y: (y - vh / 2) / S });
+function setScale() { S = Math.min(vw, vh, 620) / 390 * zoom; }
+
+/* ---------- Flugzeug-Geometrie ----------
+   len, wing, STEP und NECK sind Flugzeug-Einheiten; p.g rechnet sie in Welt-Einheiten um (blaue Bälle) */
+const STEP = 4;
+function buildSpine(p) {
+  // gleichmäßige Punkte entlang der geflogenen Spur, Index * STEP * g = Abstand zur Nase
+  const out = [{ x: p.x, y: p.y, a: p.a }], t = p.trail, step = STEP * p.g;
+  let px = p.x, py = p.y, need = step, i = t.length - 1;
+  const total = Math.ceil(p.len / STEP);
+  while (out.length <= total && i >= 0) {
+    const dx = t[i].x - px, dy = t[i].y - py, d = Math.hypot(dx, dy);
+    if (d < need) { need -= d; px = t[i].x; py = t[i].y; i--; continue; }
+    px += dx / d * need; py += dy / d * need; need = step;
+    out.push({ x: px, y: py, a: Math.atan2(-dy, -dx) });
+  }
+  if (i > 40) t.splice(0, i - 20);
+  p.spine = out;
+}
+const at = (p, d) => p.spine[clamp(Math.round(d / STEP), 0, p.spine.length - 1)];
+const bodyW = p => 11 + Math.min(6, p.med * .25);
+function wingSets(p) {      // [Abstand, halbe Spannweite]
+  const a = [[Math.min(24, p.len * .45), p.wing]];
+  for (let d = 24 + 65; d < p.len - 24; d += 65) a.push([d, p.wing * .7]);
+  return a;
+}
+function segDist(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, t = clamp(((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+  return Math.hypot(px - ax - dx * t, py - ay - dy * t);
+}
+function wingLine(p, [d, w]) {
+  const s = at(p, d), nx = -Math.sin(s.a) * w * p.g, ny = Math.cos(s.a) * w * p.g;
+  return [s.x - nx, s.y - ny, s.x + nx, s.y + ny];
+}
+function selfHit(p) {
+  const w = bodyW(p) * .85 * p.g;
+  for (let i = Math.ceil(NECK / STEP); i < p.spine.length; i++)
+    if (Math.hypot(p.spine[i].x - p.x, p.spine[i].y - p.y) < w) return true;
+  return wingSets(p).some(s => s[0] > NECK && segDist(p.x, p.y, ...wingLine(p, s)) < 7 * p.g);
+}
+
+/* ---------- Bälle ---------- */
+function spawn(plain) {
+  const hw = vw / 2 / S, hh = vh / 2 / S;
+  // Es liegt immer mindestens ein Rumpf-Ball bereit, damit das Flugzeug wächst
+  let k = 1;
+  if (balls.some(b => b.k === 1)) {
+    let r = Math.random() * 100; k = 0;
+    while (r > KINDS[k].weight && k < 2) r -= KINDS[k++].weight;
+  }
+  let tint = null;
+  if (!plain && Math.random() < TINT_CHANCE && !balls.some(b => b.tint)) {
+    const free = Object.keys(TINTS).filter(t => !(TINTS[t].once && plane[t]));
+    tint = free[Math.floor(Math.random() * free.length)];
+  }
+  const R = KINDS[k].r, top = -hh + (insetT + 84) / S + R, bot = hh - 34 / S - R;
+  let x, y, free;
+  for (let n = 0; n < 40; n++) {
+    x = rnd(-hw + R + 10, hw - R - 10); y = rnd(top, Math.max(top + 1, bot));
+    free = Math.hypot(x - plane.x, y - plane.y) > 90 * plane.g + R
+      && balls.every(b => Math.hypot(x - b.x, y - b.y) > b.r + R + 22)
+      && plane.spine.every((s, i) => i % 3 || Math.hypot(x - s.x, y - s.y) > R + 22 * plane.g);
+    if (free) break;
+  }
+  balls.push({ k, tint, r: R, x, y, age: 0, spin: rnd(0, TAU), ph: rnd(0, TAU) });
+}
+function eat(b) {
+  const K = KINDS[b.k], p = plane;
+  if (b.k === 0) p.small++; else if (b.k === 1) p.med++; else p.big++;
+  if (b.tint) p[b.tint]++;
+  burst(b.x, b.y, b.k === 2 || b.tint ? 26 : 14, ['#fff', b.tint ? TINTS[b.tint].ball : '#fff', '#d3222f', '#ffd45c']);
+  if (mode !== 'play') return;
+  combo = comboT > 0 ? Math.min(COMBO_MAX, combo + 1) : 1;
+  comboT = COMBO_TIME;
+  score += K.pts * combo;
+  notes.push({ x: b.x, y: b.y - b.r, t: 0, a: '+' + K.pts * combo, b: b.tint ? TINTS[b.tint].text : K.text });
+  if (b.k === 2 && !calm) shake = .25;
+  bell(b.k); if (b.tint) tone(520, .45, .12, 'triangle', 1560, .06); buzz(b.k === 2 || b.tint ? 35 : 12); hud();
+}
+function burst(x, y, n, cols) {
+  for (let i = 0; i < n; i++) {
+    const a = rnd(0, TAU), v = rnd(30, 150);
+    bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, life: rnd(.4, .9), r: rnd(1.5, 4), c: cols[i % cols.length] });
+  }
+}
+
+/* ---------- Ton: jeder Ball spielt den nächsten Ton von „Jingle Bells“ ---------- */
+let ac = null, tune = 0;
+const JINGLE = [76,76,76, 76,76,76, 76,79,72,74,76, 77,77,77,77, 77,76,76,76, 76,74,74,76,74,79,
+                76,76,76, 76,76,76, 76,79,72,74,76, 77,77,77,77, 77,76,76,76, 79,79,77,74,72];
+function audioOn() {
+  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume().catch(() => {}); } catch (e) {}
+}
+function tone(f, len, vol, type = 'sine', to = f, wait = 0) {
+  if (muted || !ac || ac.state !== 'running') return;
+  const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + wait;
+  o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + len);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0008, t + len);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len);
+}
+function bell(k) {
+  const f = 440 * Math.pow(2, (JINGLE[tune++ % JINGLE.length] - 69) / 12);
+  tone(f, .7, .2); tone(f * 2.76, .35, .06); tone(f * 2, .5, .07);
+  if (k === 2) tone(90, .5, .16, 'sawtooth', 320);
+}
+function buzz(ms) { try { if (!muted && navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
+
+/* ---------- Ablauf ---------- */
+function show(id) { for (const s of ['start', 'paused', 'over']) $(s).hidden = s !== id; }
+function startGame() {
+  audioOn();
+  plane = newPlane(); balls = []; bits = []; notes = []; score = combo = comboT = tune = 0; zoom = 1; setScale();
+  laser.x = vw / 2; laser.y = vh * .3; laser.held = false;
+  for (let i = 0; i < BALLS; i++) spawn(true);
+  mode = 'play'; show(null);
+  $('score').hidden = $('sub').hidden = $('pause').hidden = false; hud();
+}
+function pauseGame() { if (mode === 'play') { mode = 'pause'; show('paused'); $('pause').hidden = true; } }
+function resumeGame() { audioOn(); mode = 'play'; show(null); $('pause').hidden = false; }
+function crash() {
+  mode = 'crash'; crashT = 0; shake = calm ? 0 : .5; $('pause').hidden = true;
+  for (let i = 0; i < plane.spine.length; i += 4) burst(plane.spine[i].x, plane.spine[i].y, 4, ['#d3222f', '#fff4dc', '#ffb03a', '#fff']);
+  tone(220, .8, .22, 'sawtooth', 45); tone(140, .5, .2, 'square', 38, .08); buzz([60, 40, 120]);
+}
+const metres = u => (u / 4).toLocaleString('de-DE', { maximumFractionDigits: 0 }) + ' m';
+function gameOver() {
+  mode = 'over';
+  const record = score > best;
+  if (record) { best = score; try { localStorage.setItem('wf-best', best); } catch (e) {} }
+  $('overTitle').textContent = record ? 'Neuer Rekord!' : 'Bruchlandung!';
+  $('final').textContent = score;
+  $('bestLine').textContent = record ? 'So viele Punkte hattest du noch nie.' : 'Dein Rekord: ' + best;
+  $('sLen').textContent = metres(lenFor(plane.med) * sizeFor(plane.blau));
+  $('sWing').textContent = metres(wingFor(plane.med + plane.small) * 2 * sizeFor(plane.blau));
+  $('sPow').textContent = 'Stufe ' + (plane.big + plane.rot + 1);
+  $('score').hidden = $('sub').hidden = true;
+  show('over');
+  $('again').disabled = true; setTimeout(() => { $('again').disabled = false; }, 450);   // kein versehentliches Antippen
+}
+function hud() {
+  $('score').textContent = score;
+  $('sub').textContent = combo > 1 ? 'Serie ×' + combo : best ? 'Rekord ' + best : 'Punkte';
+}
+
+/* ---------- Eingabe ---------- */
+function point(e) {
+  // Beim Finger sitzt der Laserpunkt etwas darüber, damit man ihn sieht. Zum unteren Rand hin schrumpft der Abstand.
+  const up = e.pointerType === 'mouse' ? 0 : 58 * Math.min(1, (vh - e.clientY) / 150);
+  laser.x = clamp(e.clientX, 0, vw); laser.y = clamp(e.clientY - up, 0, vh);
+}
+let finger = null;
+cv.addEventListener('pointerdown', e => { if (mode !== 'play') return; finger = e.pointerId; laser.held = true; audioOn(); point(e); });
+addEventListener('pointermove', e => { if (mode === 'play' && (e.pointerId === finger || (finger === null && e.pointerType === 'mouse'))) point(e); });
+for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (e.pointerId === finger) { finger = null; laser.held = false; } });
+for (const n of ['touchstart', 'touchmove']) cv.addEventListener(n, e => e.preventDefault(), { passive: false });   // iOS: kein Scrollen, keine Lupe
+for (const n of ['gesturestart', 'dblclick', 'contextmenu']) document.addEventListener(n, e => e.preventDefault());
+$('play').onclick = $('again').onclick = startGame;
+$('resume').onclick = resumeGame;
+$('pause').onclick = pauseGame;
+function setMute() { $('mute').setAttribute('aria-pressed', muted); $('mute').setAttribute('aria-label', muted ? 'Ton an' : 'Ton aus'); }
+$('mute').onclick = () => { muted = !muted; audioOn(); setMute(); try { localStorage.setItem('wf-mute', muted ? '1' : '0'); } catch (e) {} };
+setMute();
+
+/* Vollbild: iPhones können das nur über „Zum Home-Bildschirm“, dort erklärt ein Hinweis den Weg */
+const root = document.documentElement, isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+let helpFrom = null;
+function fullHelp() {
+  if (!$('fullHelp').hidden) return;
+  pauseGame();
+  helpFrom = ['start', 'paused', 'over'].find(s => !$(s).hidden);
+  if (helpFrom) $(helpFrom).hidden = true;
+  $('fullHelp').hidden = false;
+}
+$('helpOk').onclick = () => { $('fullHelp').hidden = true; if (helpFrom) $(helpFrom).hidden = false; };
+$('full').onclick = async () => {
+  try {
+    if (isFull()) return void await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    const go = root.requestFullscreen || root.webkitRequestFullscreen;
+    if (!go) return fullHelp();
+    await go.call(root, { navigationUI: 'hide' });
+  } catch (e) { fullHelp(); }
+};
+for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, () => {
+  $('full').setAttribute('aria-pressed', isFull()); $('full').setAttribute('aria-label', isFull() ? 'Vollbild beenden' : 'Vollbild');
+});
+if (navigator.standalone || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches) $('full').hidden = true;   // schon als App gestartet
+
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
+addEventListener('blur', pauseGame);
+addEventListener('keydown', e => { if (e.key === 'Escape' || e.key === 'p') mode === 'pause' ? resumeGame() : pauseGame(); });
+
+/* ---------- Simulation ---------- */
+function update(dt) {
+  clock += dt; shake = Math.max(0, shake - dt);
+  for (const b of bits) { b.t += dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= 1 - 1.5 * dt; b.vy += 70 * dt; }
+  bits = bits.filter(b => b.t < b.life);
+  for (const n of notes) n.t += dt;
+  notes = notes.filter(n => n.t < 1.1);
+  if (mode === 'crash') { crashT += dt; if (crashT > 1) gameOver(); return; }
+  if (mode !== 'play' && mode !== 'demo') return;
+
+  if (mode === 'demo') {    // Vorführung hinter dem Startbildschirm
+    laser.x = vw * (.5 + .36 * Math.sin(clock * .8)); laser.y = vh * (.3 + .05 * Math.sin(clock * 1.6));
+  }
+  const p = plane, goal = zoomFor(p.med);
+  zoom += (goal - zoom) * Math.min(1, dt * 1.5); setScale();
+  p.len += (lenFor(p.med) - p.len) * Math.min(1, dt * 5);
+  p.wing += (wingFor(p.med + p.small) - p.wing) * Math.min(1, dt * 5);
+
+  p.g += (sizeFor(p.blau) - p.g) * Math.min(1, dt * 4);
+
+  // Lenkung: nah am Laserpunkt dreht das Flugzeug enger, sonst würde es ihn ewig umkreisen
+  const L = toWorld(laser.x, laser.y), dx = L.x - p.x, dy = L.y - p.y, dist = Math.hypot(dx, dy), v = speedFor(p.big) + turboFor(p.rot);
+  if (dist > 16 * p.g) {
+    const wide = (30 + Math.min(14, p.med * .8)) * p.g, tight = Math.max(20, (p.wing * .7 + 14) / 2) * p.g;
+    const R = clamp(dist * .5, Math.min(tight, wide), Math.max(tight, wide));
+    let diff = Math.atan2(dy, dx) - p.a; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    const max = v / R * dt; p.a += clamp(diff, -max, max);
+  }
+  p.x += Math.cos(p.a) * v * dt; p.y += Math.sin(p.a) * v * dt;
+  const last = p.trail[p.trail.length - 1];
+  if (Math.hypot(p.x - last.x, p.y - last.y) > 2) p.trail.push({ x: p.x, y: p.y });
+  buildSpine(p);
+
+  // Einsammeln mit Nase und Hauptflügeln: lange Flügel greifen weiter
+  const wl = wingLine(p, wingSets(p)[0]);
+  for (let i = balls.length - 1; i >= 0; i--) {
+    const b = balls[i]; b.age += dt; b.spin += dt * .5;
+    if (mode === 'demo') continue;
+    if (Math.hypot(b.x - p.x, b.y - p.y) < b.r + 9 * p.g || segDist(b.x, b.y, ...wl) < b.r + 3) { balls.splice(i, 1); eat(b); spawn(); }
+  }
+  if (comboT > 0 && (comboT -= dt) <= 0) { combo = 0; if (mode === 'play') hud(); }
+  if (mode === 'play' && selfHit(p)) crash();
+}
+
+/* ---------- Zeichnen ---------- */
+function drawBall(c, x, y, r, spin, tint) {
+  c.save(); c.translate(x, y);
+  if (tint) {               // heller Schein, damit farbige Bälle am Himmel auffallen
+    c.fillStyle = '#fff'; c.globalAlpha = .28; c.beginPath(); c.arc(0, 0, r * 1.42, 0, TAU); c.fill();
+    c.globalAlpha = .5; c.beginPath(); c.arc(0, 0, r * 1.2, 0, TAU); c.fill(); c.globalAlpha = 1;
+  }
+  c.save(); c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fillStyle = tint ? TINTS[tint].ball : '#fff'; c.fill(); c.clip();
+  c.rotate(spin); c.fillStyle = c.strokeStyle = '#1b2433'; c.lineWidth = r * .09;
+  const penta = (px, py, s, rot) => { c.beginPath(); for (let i = 0; i < 5; i++) { const a = rot + i * TAU / 5; c.lineTo(px + Math.cos(a) * s, py + Math.sin(a) * s); } c.closePath(); c.fill(); };
+  penta(0, 0, r * .36, 0);
+  for (let i = 0; i < 5; i++) {
+    const a = i * TAU / 5, m = a + TAU / 10;
+    c.beginPath(); c.moveTo(Math.cos(a) * r * .34, Math.sin(a) * r * .34); c.lineTo(Math.cos(a) * r * .66, Math.sin(a) * r * .66);
+    c.lineTo(Math.cos(m) * r * .82, Math.sin(m) * r * .82);
+    c.moveTo(Math.cos(a) * r * .66, Math.sin(a) * r * .66); c.lineTo(Math.cos(a - TAU / 10) * r * .82, Math.sin(a - TAU / 10) * r * .82); c.stroke();
+    penta(Math.cos(m) * r * 1.02, Math.sin(m) * r * 1.02, r * .32, m + Math.PI);
+  }
+  c.rotate(-spin);
+  c.beginPath(); c.arc(-r * .35, -r * .4, r * 1.35, 0, TAU); c.arc(0, 0, r * 1.3, 0, TAU, true); c.fillStyle = '#2f5d9355'; c.fill('evenodd');
+  c.restore();
+  c.beginPath(); c.arc(0, 0, r, 0, TAU); c.strokeStyle = '#1b2433'; c.lineWidth = Math.max(1, r * .07); c.stroke();
+  // Weihnachtsmütze
+  c.rotate(-.22); c.translate(0, -r * .62);
+  c.beginPath(); c.moveTo(-r * .8, 0); c.bezierCurveTo(-r * .7, -r * .9, -r * .1, -r * 1.35, r * .55, -r * 1.05);
+  c.bezierCurveTo(r * .95, -r * .9, r * 1.15, -r * .55, r * 1.12, -r * .2); c.bezierCurveTo(r * .95, -r * .55, r * .75, -r * .65, r * .55, -r * .6);
+  c.quadraticCurveTo(r * .78, -r * .35, r * .8, 0); c.closePath(); c.fillStyle = '#d3222f'; c.fill();
+  c.beginPath(); c.moveTo(r * .55, -r * .6); c.quadraticCurveTo(r * .2, -r * .7, 0, -r * .5); c.quadraticCurveTo(r * .5, -r * .5, r * .8, 0); c.closePath(); c.fillStyle = '#a01521'; c.fill();
+  c.lineCap = 'round'; c.beginPath(); c.moveTo(-r * .78, 0); c.quadraticCurveTo(0, -r * .26, r * .78, 0);
+  c.lineWidth = r * .38; c.strokeStyle = '#c9d8ea'; c.stroke(); c.lineWidth = r * .29; c.strokeStyle = '#fff'; c.stroke();
+  c.beginPath(); c.arc(r * 1.12, -r * .12, r * .25, 0, TAU); c.fillStyle = '#fff'; c.fill();
+  c.restore();
+}
+
+const INK = '#0c2446';
+function flame(c, x, y, l, w) {
+  const f = l * (1 + .22 * Math.sin(clock * 47 + x + y));
+  for (const [k, col] of [[1, '#ff7a2a'], [.6, '#ffe08a']]) {
+    c.beginPath(); c.moveTo(x, y - w * k); c.quadraticCurveTo(x - f * k * .5, y - w * k, x - f * k, y); c.quadraticCurveTo(x - f * k * .5, y + w * k, x, y + w * k); c.fillStyle = col; c.fill();
+  }
+}
+const paint = p => p.gruen ? '#1f9d55' : '#d3222f';
+function drawWing(c, s, w, main, p) {
+  c.save(); c.translate(s.x, s.y); c.rotate(s.a);
+  const root = 7 + w * .1, tip = 3 + w * .05, sweep = w * .22;
+  if (main && p.big) {      // Triebwerke unter den Flügeln, mit jedem großen Ball stärker
+    const n = p.big < 4 ? 1 : p.big < 9 ? 2 : 3;
+    for (let i = 1; i <= n; i++) for (const m of [-1, 1]) {
+      const y = m * w * (n === 1 ? .55 : .25 + .25 * i), x = -sweep * Math.abs(y / w);
+      flame(c, x - 5, y, 7 + Math.min(20, p.big * 2), 2.6);
+      c.fillStyle = INK; c.beginPath(); c.roundRect(x - 7, y - 3.6, 17, 7.2, 3.4); c.fill();
+      c.fillStyle = '#ffd45c'; c.beginPath(); c.roundRect(x - 5.5, y - 2.2, 12, 4.4, 2); c.fill();
+    }
+  }
+  for (const m of [-1, 1]) {
+    c.beginPath(); c.moveTo(root, 0); c.lineTo(tip - sweep, m * w); c.lineTo(-tip - sweep, m * w); c.lineTo(-root * .8, 0); c.closePath();
+    c.lineJoin = 'round'; c.lineWidth = 3; c.strokeStyle = INK; c.stroke(); c.fillStyle = main ? '#fff4dc' : p.gruen ? '#8fe08a' : '#2f9e5b'; c.fill();
+    // rote Flügelspitze
+    const q = .74, X = (a, b) => a + (b - a) * q;
+    c.beginPath(); c.moveTo(X(root, tip - sweep), m * w * q); c.lineTo(tip - sweep, m * w); c.lineTo(-tip - sweep, m * w); c.lineTo(X(-root * .8, -tip - sweep), m * w * q); c.closePath();
+    c.fillStyle = main ? paint(p) : '#fff4dc'; c.fill();
+    if (main) { c.beginPath(); c.arc(-sweep, m * w, 2.2 + Math.sin(clock * 6 + m), 0, TAU); c.fillStyle = m < 0 ? '#ff5a5a' : '#7dffa0'; c.fill(); }
+  }
+  c.restore();
+}
+function drawPlane(c, plane) {
+  // in Flugzeug-Einheiten zeichnen, damit blaue Bälle wirklich alles vergrößern
+  const g = plane.g, p = { ...plane, x: plane.x / g, y: plane.y / g, spine: plane.spine.map(s => ({ x: s.x / g, y: s.y / g, a: s.a })) };
+  c.save(); c.scale(g, g);
+  const w = bodyW(p), sp = p.spine, end = sp[sp.length - 1];
+  // Heck
+  c.save(); c.translate(end.x, end.y); c.rotate(end.a);
+  flame(c, -5, 0, 8 + Math.min(34, p.big * 3.5), w * .34);
+  c.beginPath(); c.moveTo(8, 0); c.lineTo(-5, -w * 1.15); c.lineTo(-10, -w * 1.15); c.lineTo(-5, 0); c.lineTo(-10, w * 1.15); c.lineTo(-5, w * 1.15); c.closePath();
+  c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = INK; c.stroke(); c.fillStyle = '#fff4dc'; c.fill();
+  c.restore();
+  for (const [d, ww] of wingSets(p).reverse()) drawWing(c, at(p, d), ww, d < NECK, p);
+  // Rumpf
+  const line = (lw, col, off = 0) => {
+    c.beginPath(); for (const s of sp) c.lineTo(s.x - Math.sin(s.a) * off, s.y + Math.cos(s.a) * off);
+    c.lineWidth = lw; c.strokeStyle = col; c.stroke();
+  };
+  c.lineCap = c.lineJoin = 'round';
+  line(w + 3, INK); line(w, paint(p));
+  // Zuckerstangen-Streifen an jedem Bauteil
+  c.lineCap = 'butt'; c.strokeStyle = '#fff4dc'; c.lineWidth = 3.4; c.beginPath();
+  for (let d = 34; d < p.len - 3; d += 13) {
+    const s = at(p, d), n = w / 2; c.moveTo(s.x + Math.sin(s.a) * n + Math.cos(s.a) * 2, s.y - Math.cos(s.a) * n + Math.sin(s.a) * 2);
+    c.lineTo(s.x - Math.sin(s.a) * n - Math.cos(s.a) * 2, s.y + Math.cos(s.a) * n - Math.sin(s.a) * 2);
+  }
+  c.stroke();
+  // Cockpit
+  c.save(); c.translate(p.x, p.y); c.rotate(p.a);
+  c.beginPath(); c.ellipse(0, 0, w * .85, w / 2, 0, -Math.PI / 2, Math.PI / 2); c.fillStyle = '#fff4dc'; c.fill(); c.lineWidth = 1.5; c.strokeStyle = INK; c.stroke();
+  c.beginPath(); c.ellipse(-w * .5, 0, w * .42, w * .33, 0, 0, TAU); c.fillStyle = '#9fe0ff'; c.fill(); c.stroke();
+  c.beginPath(); c.ellipse(-w * .38, -w * .12, w * .14, w * .08, 0, 0, TAU); c.fillStyle = '#fff'; c.fill();
+  c.restore();
+  c.restore();
+}
+
+/* Hintergrund wird einmal je Bildschirmgröße gemalt */
+const bg = document.createElement('canvas'), puff = document.createElement('canvas');
+let hand = { x: 0, y: 0 }, clouds = [], flakes = [];
+function paintBackground() {
+  bg.width = cv.width; bg.height = cv.height;
+  const c = bg.getContext('2d'); c.scale(dpr, dpr);
+  const g = c.createLinearGradient(0, 0, 0, vh);
+  g.addColorStop(0, '#123f78'); g.addColorStop(.5, '#3c86c4'); g.addColorStop(.82, '#9fcfe8'); g.addColorStop(1, '#ffdcae');
+  c.fillStyle = g; c.fillRect(0, 0, vw, vh);
+  c.fillStyle = '#fff'; for (let i = 0; i < 46; i++) { c.globalAlpha = rnd(.25, .8); c.beginPath(); c.arc(rnd(0, vw), rnd(0, vh * .38), rnd(.5, 1.5), 0, TAU); c.fill(); }
+  c.globalAlpha = 1;
+  const hill = (base, amp, len, ph, col) => {
+    c.beginPath(); c.moveTo(0, vh); for (let x = 0; x <= vw + 8; x += 8) c.lineTo(x, vh - base - amp * Math.sin(x / len + ph)); c.lineTo(vw, vh); c.closePath(); c.fillStyle = col; c.fill();
+  };
+  const tree = (x, y, h) => {
+    for (let i = 0; i < 3; i++) {
+      const t = y - h * (.12 + i * .25), hw = h * (.3 - i * .07);
+      c.beginPath(); c.moveTo(x - hw, t); c.lineTo(x, t - h * .4); c.lineTo(x + hw, t); c.closePath(); c.fillStyle = '#1f6b57'; c.fill();
+      c.beginPath(); c.moveTo(x - hw * .5, t - h * .2); c.lineTo(x, t - h * .4); c.lineTo(x + hw * .5, t - h * .2); c.closePath(); c.fillStyle = '#fff'; c.fill();
+    }
+  };
+  const house = (x, y, w, h, col) => {
+    c.fillStyle = col; c.fillRect(x, y - h, w, h);
+    c.fillStyle = '#ffd45c'; c.fillRect(x + w * .16, y - h * .72, w * .24, h * .32); c.fillRect(x + w * .6, y - h * .72, w * .24, h * .32);
+    c.beginPath(); c.moveTo(x - 5, y - h + 1); c.lineTo(x + w / 2, y - h - w * .5); c.lineTo(x + w + 5, y - h + 1); c.closePath(); c.fillStyle = '#fff'; c.fill();
+  };
+  hill(62, 14, 70, 1, '#b9d9ec');
+  for (let x = 14; x < vw; x += 46) tree(x + (x * 7) % 19, vh - 46, 34 + (x * 13) % 18);
+  hill(38, 9, 55, 2.6, '#dcecf6');
+  for (let x = vw * .06, i = 0; x < vw * .62; x += 62, i++) house(x, vh - 26 + (i % 2) * 5, 34, 24, ['#a8322f', '#2d6a8f', '#c77a34'][i % 3]);
+  hill(20, 6, 60, .4, '#fff');
+  // Der Weihnachtsmann hält den Laserpointer
+  const sx = vw * .84, sy = vh - 18;
+  c.fillStyle = '#1b2433'; c.fillRect(sx - 9, sy - 6, 7, 9); c.fillRect(sx + 2, sy - 6, 7, 9);
+  c.beginPath(); c.ellipse(sx, sy - 17, 14, 15, 0, 0, TAU); c.fillStyle = '#d3222f'; c.fill();
+  c.fillStyle = '#1b2433'; c.fillRect(sx - 13.5, sy - 16, 27, 4); c.fillStyle = '#ffd45c'; c.fillRect(sx - 3, sy - 17, 6, 6);
+  c.lineCap = 'round'; c.lineWidth = 7; c.strokeStyle = '#b81b28'; c.beginPath(); c.moveTo(sx - 9, sy - 24); c.lineTo(sx - 20, sy - 36); c.stroke();
+  c.beginPath(); c.arc(sx, sy - 36, 9, 0, TAU); c.fillStyle = '#f6c9a4'; c.fill();
+  c.beginPath(); c.arc(sx, sy - 32, 9, 0, Math.PI); c.fillStyle = '#fff'; c.fill();
+  c.fillStyle = '#1b2433'; c.beginPath(); c.arc(sx - 4, sy - 37, 1.3, 0, TAU); c.arc(sx + 3, sy - 37, 1.3, 0, TAU); c.fill();
+  c.beginPath(); c.moveTo(sx - 9, sy - 41); c.quadraticCurveTo(sx, sy - 62, sx + 14, sy - 48); c.lineTo(sx + 9, sy - 41); c.closePath(); c.fillStyle = '#d3222f'; c.fill();
+  c.lineWidth = 5; c.strokeStyle = '#fff'; c.beginPath(); c.moveTo(sx - 8, sy - 42); c.lineTo(sx + 8, sy - 42); c.stroke();
+  c.beginPath(); c.arc(sx + 15, sy - 46, 3.6, 0, TAU); c.fillStyle = '#fff'; c.fill();
+  c.lineWidth = 4; c.strokeStyle = '#1b2433'; c.beginPath(); c.moveTo(sx - 20, sy - 36); c.lineTo(sx - 25, sy - 44); c.stroke();
+  hand = { x: sx - 26, y: sy - 46 };
+
+  puff.width = 220 * dpr; puff.height = 90 * dpr;
+  const k = puff.getContext('2d'); k.scale(dpr, dpr);
+  for (const [dy, col] of [[5, '#bcdcf0'], [0, '#fff']]) {
+    k.fillStyle = col; k.beginPath();
+    for (const [x, y, r] of [[45, 58, 24], [82, 42, 33], [126, 46, 30], [166, 58, 24]]) { k.moveTo(x + r, y + dy); k.arc(x, y + dy, r, 0, TAU); }
+    k.rect(45, 56 + dy, 121, 26); k.fill();
+  }
+  clouds = [.16, .36, .56, .72].map((y, i) => ({ x: rnd(-60, vw), y: vh * y, s: .55 + (i % 3) * .22, v: 4 + i * 2.5 }));
+  flakes = Array.from({ length: calm ? 0 : 55 }, () => ({ x: rnd(0, vw), y: rnd(0, vh), r: rnd(1, 2.8), p: rnd(0, TAU) }));
+}
+
+function draw(dt) {
+  cx.setTransform(1, 0, 0, 1, 0, 0); cx.drawImage(bg, 0, 0);
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const moving = mode !== 'pause' && !calm ? dt : 0;
+  cx.globalAlpha = .55;
+  for (const c of clouds) { c.x += c.v * moving; if (c.x > vw + 10) c.x = -230 * c.s; cx.drawImage(puff, c.x, c.y, 220 * c.s, 90 * c.s); }
+  cx.globalAlpha = 1;
+
+  // Welt
+  const j = shake * 14;
+  cx.save(); cx.translate(vw / 2 + rnd(-j, j), vh / 2 + rnd(-j, j)); cx.scale(S, S);
+  if (mode !== 'demo') for (const b of balls) {
+    const pop = b.age < .3 ? b.age / .3 * (1 + .3 * Math.sin(b.age / .3 * Math.PI)) : 1;
+    drawBall(cx, b.x, b.y + (calm ? 0 : Math.sin(clock * 2 + b.ph) * 2), b.r * Math.max(.01, pop), b.spin, b.tint);
+  }
+  if (mode !== 'crash' && mode !== 'over') drawPlane(cx, plane);
+  for (const b of bits) { cx.globalAlpha = 1 - b.t / b.life; cx.fillStyle = b.c; cx.beginPath(); cx.arc(b.x, b.y, b.r, 0, TAU); cx.fill(); }
+  cx.restore();
+
+  // Laser
+  if (mode === 'play' || mode === 'demo' || mode === 'pause') {
+    const { x, y } = laser, glow = plane.lila ? '#b04dff' : '#ff2c55', core = plane.lila ? '#8f1fff' : '#ff1f4b';
+    cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(hand.x, hand.y); cx.lineTo(x, y);
+    cx.globalAlpha = .22; cx.lineWidth = 4; cx.strokeStyle = glow; cx.stroke(); cx.globalAlpha = .6; cx.lineWidth = 1.2; cx.stroke();
+    const pulse = 1 + .15 * Math.sin(clock * 9);
+    for (const [r, al, col] of [[20 * pulse, .2, glow], [12 * pulse, .4, glow], [6.5, 1, core], [2.8, 1, '#fff']]) { cx.globalAlpha = al; cx.fillStyle = col; cx.beginPath(); cx.arc(x, y, r, 0, TAU); cx.fill(); }
+  }
+
+  cx.globalAlpha = .85; cx.fillStyle = '#fff'; cx.beginPath();
+  for (const f of flakes) {
+    f.y += (14 + f.r * 14) * moving; if (f.y > vh + 4) { f.y = -4; f.x = rnd(0, vw); }
+    const x = f.x + Math.sin(clock + f.p) * 8; cx.moveTo(x + f.r, f.y); cx.arc(x, f.y, f.r, 0, TAU);
+  }
+  cx.fill();
+
+  cx.textAlign = 'center'; cx.lineJoin = 'round'; cx.strokeStyle = INK;
+  for (const n of notes) {
+    cx.globalAlpha = Math.min(1, (1.1 - n.t) * 3);
+    const x = clamp(vw / 2 + n.x * S, 62, vw - 62), y = Math.max(insetT + 90, vh / 2 + n.y * S) - n.t * 34;
+    cx.font = '28px "Lilita One",system-ui,sans-serif'; cx.lineWidth = 6; cx.strokeText(n.a, x, y); cx.fillStyle = '#ffd45c'; cx.fillText(n.a, x, y);
+    cx.font = '800 14px Nunito,system-ui,sans-serif'; cx.lineWidth = 4; cx.strokeText(n.b, x, y + 17); cx.fillStyle = '#fff'; cx.fillText(n.b, x, y + 17);
+  }
+  cx.globalAlpha = 1;
+}
+
+/* ---------- Größe und Hauptschleife ---------- */
+function resize() {
+  const w = cv.clientWidth, h = cv.clientHeight, d = Math.min(2, devicePixelRatio || 1);
+  if (!w || !h || (w === vw && h === vh && d === dpr)) return;
+  if (vw) { laser.x *= w / vw; laser.y *= h / vh; }
+  vw = w; vh = h; dpr = d; cv.width = Math.round(w * d); cv.height = Math.round(h * d);
+  insetT = parseFloat(getComputedStyle($('hud')).paddingTop) - 10 || 0;
+  setScale(); paintBackground();
+  const hw = vw / 2 / S, hh = vh / 2 / S;
+  for (const b of balls) { b.x = clamp(b.x, b.r - hw, hw - b.r); b.y = clamp(b.y, (insetT + 84) / S + b.r - hh, hh - b.r); }
+}
+if (!CanvasRenderingContext2D.prototype.roundRect)      // ältere iPhones
+  CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h) { this.rect(x, y, w, h); };
+for (const c of document.querySelectorAll('.kinds canvas')) {
+  c.width = c.height = 228; const k = c.getContext('2d'), r = [36, 54, 76][c.dataset.k]; c.dataset.t ? drawBall(k, 112, 136, 72, .3, c.dataset.t) : drawBall(k, 108, 222 - r, r, .3);
+}
+plane = newPlane(7, 12, 3);
+new ResizeObserver(resize).observe(cv);
+resize();
+let prev = 0;
+function frame(t) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(.05, (t - prev) / 1000 || 0); prev = t;
+  if (!vw) return;
+  if (mode !== 'pause') { const n = Math.ceil(dt / .009) || 1; for (let i = 0; i < n; i++) update(dt / n); }
+  draw(dt);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

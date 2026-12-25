@@ -15,6 +15,8 @@ try {
       for (const c of CATS) if (!MULTI.includes(c.k) && b[c.k] && !PART[c.k + '.' + b[c.k]]) b[c.k] = null;
       for (const c of MULTI) b[c] = (b[c] || []).filter(id => PART[c + '.' + id]);
     }
+    if ((save.kings || save.bosses) && !save.own['gun.ball']) save.own['gun.ball'] = save.fresh['gun.ball'] = 1;      // Chef schon früher besiegt
+    if (save.own['gun.ball'] && !save.ballIn) { save.ballIn = 1; for (const b of [save.build, save.build2]) if (b.gun) b.gun = 'ball'; }      // einmalig gleich einbauen
     if (!PAINTS[save.paint]) save.paint = 0;
     if (!PAINTS[save.paint2]) save.paint2 = 3;
   }
@@ -123,12 +125,14 @@ cv.addEventListener('pointerdown', (e) => {
   try { cv.setPointerCapture(e.pointerId); } catch (_) {}
   if (scene === 'shop') { shop.drag = { id: e.pointerId, x: e.clientX }; return; }
   const pl = save.two && e.clientX > W / 2 ? 1 : 0;      // zu zweit: jeder hat seine Bildhälfte
-  pointers.set(e.pointerId, { pl, act: 'flap', x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, sum: 0, ang: null, len: 0 }); tapped.add('flap' + pl);
+  pointers.set(e.pointerId, { pl, cx: e.clientX, cy: e.clientY, act: 'flap', x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, sum: 0, ang: null, len: 0 }); tapped.add('flap' + pl); if (F.turret) aimAt(pl, e.clientX, e.clientY);
 });
 cv.addEventListener('pointermove', (e) => {
   const x = e.clientX, y = e.clientY;
   if (shop.drag && shop.drag.id === e.pointerId) { shop.yaw -= (x - shop.drag.x) * .012; shop.drag.x = x; return; }
   const a = pointers.get(e.pointerId); if (!a) return;
+  a.cx = x; a.cy = y;
+  if (F.turret) return;
   const dx = x - a.x, dy = y - a.y;
   if (!a.done && Math.hypot(dx, dy) > 36) { a.done = 1; a.act = Math.abs(dy) > Math.abs(dx) ? (dy > 0 ? 'dive' : 'flap') : dx > 0 ? 'right' : 'left'; tapped.add(a.act + a.pl); }
   const seg = Math.hypot(x - a.lx, y - a.ly);

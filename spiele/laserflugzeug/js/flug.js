@@ -19,14 +19,16 @@ function newPilot(id) {
   return { id, st, model: planeModel(buildOf(id)), pal: PAINTS[paintOf(id)], x, y: groundY(x) - 60, vy: -190 - id * 60, yaw: 0, circ: 0, left: 0, z: 0, bank: 0, look: 1,
     hp: st.hp, inv: 3, cd: 0, roll: 0, rollCd: 0, sh: st.shield ? 1 : 0, shT: 0, rocket: 3, drone: 1, power: 1, out: 0, land: null, esc: 0, rot: 0, size: 1, giant: false, boost: 1 };
 }
-function startFlight() {
+function startFlight(turret = false) {
   scene = 'fly';
   WORLD_H = save.two ? 920 : 720;
   const ps = crew().map(newPilot);
   F = {
-    ps, p: ps[0], seed: Math.random() * 99, t: 0, over: 0, calls: BOSS_CALLS, spawn: 9, king: false, kingT: 4, help: touch ? 5 : 11, shake: 0,
-    foes: [], shots: [], bombs: [], coins: [], items: [], bits: [], fx: [], texts: [], trail: [], tip: 22, chunks: new Set(), cam: { x: 60 - view().vw * .3, y: 720 - WORLD_H }
+    turret, ps, p: ps[0], seed: Math.random() * 99, t: 0, over: 0, calls: BOSS_CALLS, spawn: 9, king: false, kingT: 4, help: touch ? 5 : 11, shake: 0,
+    foes: [], shots: [], bombs: [], coins: [], items: [], bits: [], fx: [], texts: [], trail: [], balls: [], tip: 22, chunks: new Set(), cam: { x: 60 - view().vw * .3, y: 720 - WORLD_H }
   };
+  if (turret) { ps.forEach(towerize); F.spawn = .8; F.cam = { x: -view().vw / 2, y: 720 - WORLD_H }; }
+  document.body.classList.toggle('turret', turret);
   $('hud').hidden = false; $('shop').hidden = true;
   document.querySelectorAll('.pad').forEach((d, i) => { if (save.two) d.style.setProperty('--pc', rgb(PAINTS[paintOf(i)].p[0])); else d.style.removeProperty('--pc'); });
   showHelp();
@@ -36,6 +38,12 @@ function startFlight() {
 function showHelp() {
   const [a, b] = save.flip ? '↑↓' : '↓↑', k = (...c) => c.map(x => '<kbd>' + x + '</kbd>').join('');
   $('help').className = save.two && !touch ? 'duo' : '';
+  if (F.turret) {
+    $('help').className = '';
+    $('help').innerHTML = '<span><b>' + (touch ? 'Tippen oder halten:' : 'Maus halten:') + '</b> dorthin schießen</span>' + (touch ? '' : save.two ? '<span><b>Spieler 1</b>' + k('A', 'D', 'E') + '</span><span><b>Spieler 2</b>' + k('←', '→', 'Enter') + '</span>' : '<span>' + k('←', '→') + ' zielen</span><span>' + k('Enter') + ' Laser</span>');
+    $('help').style.opacity = 1;
+    return;
+  }
   if (save.two && !touch) {
     const [c, d] = save.flip ? 'WS' : 'SW';
     $('help').innerHTML = [['1', c, d, 'A', 'D', 'E', 'Q'], ['2', a, b, '←', '→', 'Enter', 'Shift rechts']].map(v => '<div><span><b>Spieler ' + v[0] + '</b></span><span>' + k(v[1]) + ' steigen</span><span>' + k(v[2]) + ' Sturzflug</span><span>' + k(v[3], v[4]) + ' drehen</span><span>' + k(v[5]) + ' Laser</span><span>' + k(v[6]) + ' Rolle</span></div>').join('');
@@ -90,7 +98,7 @@ function spawnFoe(type, lvl = 1) {
   const d = FOES[type], { vw } = view(), p = alive()[Math.floor(Math.random() * alive().length)] || F.p, side = Math.random() < .3 ? -facing(p) : facing(p);
   const e = {
     type, d, x: F.cam.x + vw / 2 + side * (vw / 2 + 200 + d.r), y: clamp(p.y + (Math.random() - .6) * 320, SPACE_Y + 250, groundY(p.x) - 220),
-    vy: 0, yaw: side > 0 ? Math.PI : 0, circ: 0, left: 0, z: 0, bank: 0, hp: Math.round((d.hp + (d.boss ? (lvl - 1) * 14 : 0)) * (d.boss && !d.king && save.two ? 1.5 : 1)), flee: 0, open: 0, hurt: 0, wob: Math.random() * TAU, bomb: 3, model: d.model, fall: 0, spin: 0
+    vy: 0, yaw: side > 0 ? Math.PI : 0, circ: 0, left: 0, z: 0, bank: 0, hp: Math.round((d.hp + (d.boss ? (lvl - 1) * 2 : 0)) * (d.boss && !d.king && save.two ? 1.5 : 1)), flee: 0, open: 0, hurt: 0, wob: Math.random() * TAU, bomb: 3, model: d.model, fall: 0, spin: 0
   };
   e.max = e.hp;
   F.foes.push(e);
@@ -113,7 +121,7 @@ function turnStep(e, omega, dt) {
 const banked = (e, dt) => { e.bank += ((e.circ ? e.circ * .5 : 0) - e.bank) * Math.min(1, dt * 6); };
 
 function updateFoe(e, dt) {
-  const p = closest(e), d = e.d;
+  const p = F.turret ? orbit(e) : closest(e), d = e.d;
   e.hurt -= dt; e.ice -= dt; e.dance -= dt;
   if (e.fall) {                                     // abgeschossen: trudelt zu Boden
     e.fall += dt; e.vy = Math.min(560, e.vy + 420 * dt); e.spin += dt * 5;
@@ -142,14 +150,14 @@ function updateFoe(e, dt) {
   e.open += ((dist < 330 && e.flee <= 0 ? .75 + .25 * Math.sin(T * 9) : .1) - e.open) * Math.min(1, dt * 6);
   if (Math.abs(dx) > 2300) { e.x = p.x + facing(p) * 1300; e.yaw = facing(p) > 0 ? Math.PI : 0; e.circ = 0; }
   // zuschnappen
-  if (dist < d.r * .78 + 26 * p.size && e.flee <= 0 && !F.over) {
+  if (dist < d.r * .78 + 26 * p.size && e.flee <= 0 && !F.over && !F.turret) {
     if (p.roll > 0) { e.flee = 1.4; label(p.x, p.y - 60, 'Ausgewichen!'); }
     else if (p.giant && !d.boss) { hitFoe(e, 99, e.x, e.y); label(p.x, p.y - 170, 'Rums!', '#ffe35c'); }     // Riesen rammen kleine Flieger weg
     else if (p.inv <= 0) { hurtMe(p); e.flee = d.boss ? 2.2 : 2.8; e.open = 0; }
   }
   if (d.boss && dist < 1000 && (e.bomb -= dt) < 0 && !F.over) {
     e.bomb = d.king ? 2.4 : 3.2;
-    const l = dist || 1; F.bombs.push({ x: e.x + f * 60 * d.sc, y: e.y, vx: dx / l * 190, vy: dy / l * 190, t: 6 }); sfx.bomb();
+    const a = F.turret ? F.p : p, l = Math.hypot(a.x - e.x, a.y - e.y) || 1; F.bombs.push({ x: e.x + f * 60 * d.sc, y: e.y, vx: (a.x - e.x) / l * 190, vy: (a.y - e.y) / l * 190, t: 6 }); sfx.bomb();
   }
 }
 function hitFoe(e, dmg, x, y) {
@@ -179,6 +187,7 @@ function crash(e) {
   const won = [], take = (p) => { save.own[p.key] = 1; save.fresh[p.key] = 1; won.push(p); };
   if (e.d.boss) {
     save.bosses++;
+    if (!owns(PART['gun.ball'])) { take(PART['gun.ball']); takeKingBall(); }
     for (let i = 0; i < (e.d.king ? 2 : 1); i++) { const g = ['gun', 'wing', 'eng', 'body', 'cock', 'tail'].map(k => PART[k + '.gold']).find(p => !owns(p)); if (g) take(g); }
   } else {
     const l = e.d.loot.map(k => PART[k]).find(p => !owns(p));
@@ -186,14 +195,14 @@ function crash(e) {
     else if (Math.random() < .4) { const rest = Object.values(PART).filter(p => typeof p.price === 'number' && !owns(p)); if (rest.length) take(rest[Math.floor(Math.random() * rest.length)]); }
   }
   won.forEach((p, i) => F.items.push({ part: p, x: e.x + i * 60, y: gy - 40, vy: -170, t: 0 }));
-  if (won.length) { const names = won.map(p => p.name).join(' und '); setTimeout(() => { if (scene === 'fly') { banner('Neues Teil: ' + names + '!', 3.2, won[0]); say('Neues Bauteil in der Werkstatt: ' + names); sfx.loot(); } }, 700); }
-  if (e.d.king) { save.kings++; save.kills = 0; F.king = false; F.kingT = 6; setTimeout(winKing, 3600); }
+  if (won.length) { const names = won.map(p => p.name).join(' und '); setTimeout(() => { if (scene === 'fly') { banner('Neues Teil: ' + names + '!', 3.2, won[0]); say(won[0] === PART['gun.ball'] ? 'Jetzt hast du die Ballkanone! Schieß los!' : 'Neues Bauteil in der Werkstatt: ' + names); sfx.loot(); } }, 700); }
+  if (e.d.king) { save.kings++; save.kills = 0; F.king = false; F.kingT = 6; const ball = won.includes(PART['gun.ball']); setTimeout(() => winKing(ball), 3600); }
   else if (e.d.boss) setTimeout(() => { if (scene === 'fly' && !won.length) banner('Chefflieger besiegt!', 2.4); }, 500);
   store(); hud();
 }
-function winKing() {
-  sfx.win(); say('Du hast König Kralle erwischt!');
-  dialog(icon('crown', 'big') + '<h2>Du hast König Kralle erwischt!</h2><p>Du bist der beste Laserflieger der Welt.' + (save.kings > 1 ? ' Schon ' + save.kings + ' Mal gewonnen!' : '') + '</p>', [['Weiterfliegen', null, 1], ['Zur Werkstatt', goHome]]);
+function winKing(ball) {
+  sfx.win(); say('Du hast König Kralle erwischt!' + (ball ? ' Jetzt hast du seinen Ball! Schieß ihn ab!' : ''));
+  dialog(icon('crown', 'big') + '<h2>Du hast König Kralle erwischt!</h2><p>Du bist der beste Laserflieger der Welt.' + (save.kings > 1 ? ' Schon ' + save.kings + ' Mal gewonnen!' : '') + (ball ? ' Jetzt hast du seinen Ball! Schieß ihn ab!' : '') + '</p>', [['Weiterfliegen', null, 1], ['Zur Werkstatt', goHome]]);
 }
 function hurtMe(p) {
   p.inv = 2; F.shake = 8;
@@ -214,7 +223,8 @@ function shoot(x, y, dir, ang, dmg, c, aim, o) { F.shots.push(Object.assign({ x,
 function fire(p, st, pal) {
   const n0 = F.shots.length, z = p.size, g = st.gun, dir = facing(p), tilt = clamp(p.vy / 900, -.25, .25);
   p.cd = g.cd;
-  g.rays.forEach((r, i) => {
+  if (g.ball) throwBall(p, st, pal, dir, tilt);
+  else g.rays.forEach((r, i) => {
     const off = Math.abs(r) > 1 ? r : 0, a = Math.abs(r) > 1 ? 0 : r;
     shoot(p.x + dir * 55 * z, p.y + 8 + off * z, dir, tilt + a, g.dmg + (p.giant ? 1 : 0), g.rainbow ? hue((T * .8 + i * .2) % 1) : g.id === 'gold' ? GOLD : pal.rainbow ? hue((T * .5) % 1) : pal.p[0], st.aim, { w: (g.dmg > 1 ? 1.5 : 1) * (p.giant ? 1.8 : 1), frost: st.frost });
   });
@@ -295,10 +305,10 @@ function updateFlight(dt) {
   const { vw } = view();
   if (F.over && (F.over += dt) > 3) { goHome(); return; }
   if (F.help > 0 && (F.help -= dt) <= 0) $('help').style.opacity = 0;
-  for (let i = Math.floor((F.cam.x - 1500) / 760); i <= (F.cam.x + vw + 1500) / 760; i++) fillChunk(i);
+  if (!F.turret) for (let i = Math.floor((F.cam.x - 1500) / 760); i <= (F.cam.x + vw + 1500) / 760; i++) fillChunk(i);
   const ins = inputs();
-  for (const q of F.ps) updateMe(q, ins[q.id], dt);
-  if (F.ps.length > 1 && alive().length > 1) {       // zusammenbleiben: keiner fliegt aus dem Bild
+  for (const q of F.ps) (F.turret ? updateTower : updateMe)(q, ins[q.id], dt);
+  if (!F.turret && F.ps.length > 1 && alive().length > 1) {       // zusammenbleiben: keiner fliegt aus dem Bild
     const [a, b] = F.ps, dx = b.x - a.x, dy = b.y - a.y, ox = Math.abs(dx) - (vw - 260), oy = Math.abs(dy) - 600, ka = a.land ? 0 : b.land ? 1 : .5, kb = 1 - ka;
     if (ox > 0) { a.x += Math.sign(dx) * ox * ka; b.x -= Math.sign(dx) * ox * kb; }
     if (oy > 0) { a.y += Math.sign(dy) * oy * ka; b.y -= Math.sign(dy) * oy * kb; }
@@ -307,10 +317,10 @@ function updateFlight(dt) {
   // Nachschub an Krallenfliegern
   const foes = F.foes.filter(e => !e.fall), boss = foes.some(e => e.d.boss), total = save.kills + save.kings * KING_AT;
   const calm = alive().every(q => q.y < SPACE_Y + 300);         // im Weltall ist Ruhe
-  if (!F.over && !PLANETS.some(q => save.own['star.' + q.id]) && !boss && F.p.y > SPACE_Y && (F.tip -= dt) < 0) { F.tip = 90; banner('Flieg ganz nach oben! Im Weltall gibt es Planeten.', 3.4); say('Flieg ganz nach oben! Im Weltall gibt es Planeten.'); }
+  if (!F.over && !F.turret && !PLANETS.some(q => save.own['star.' + q.id]) && !boss && F.p.y > SPACE_Y && (F.tip -= dt) < 0) { F.tip = 90; banner('Flieg ganz nach oben! Im Weltall gibt es Planeten.', 3.4); say('Flieg ganz nach oben! Im Weltall gibt es Planeten.'); }
   if (!F.over && !calm && (F.spawn -= dt) < 0) {
-    F.spawn = 3.5 + Math.random() * 3;
-    if (foes.length < (boss ? 1 : Math.min(3, 1 + Math.floor(total / 4))) + (save.two ? 1 : 0)) {
+    F.spawn = F.turret ? 1.6 + Math.random() * 1.6 : 3.5 + Math.random() * 3;
+    if (foes.length < (boss ? 1 : Math.min(3, 1 + Math.floor(total / 4))) + (save.two ? 1 : 0) + (F.turret ? 1 : 0)) {
       const pool = ['spatz', 'spatz', total > 1 && 'falke', total > 1 && 'falke', total > 3 && 'geier', total > 3 && 'geier', total > 5 && 'brummer', total > 5 && 'brummer'].filter(Boolean);
       const e = spawnFoe(pool[Math.floor(Math.random() * pool.length)]);
       if (!save.met) { save.met = 1; banner('Achtung, ' + e.d.name + '!', 2.2); sfx.warn(); }
@@ -318,7 +328,7 @@ function updateFlight(dt) {
   }
   if (!F.over && save.kills >= KING_AT && !F.king && !boss && !calm && (F.kingT -= dt) < 0) { F.king = true; spawnFoe('koenig'); banner('König Kralle kommt!', 3); say('Achtung! König Kralle kommt!'); sfx.boss(); }
   for (const e of [...F.foes]) updateFoe(e, dt);
-  updateTrail(dt);
+  updateTrail(dt); updateBalls(dt);
 
   for (const s of F.shots) {
     s.t -= dt;
@@ -332,7 +342,7 @@ function updateFlight(dt) {
     }
     s.x += s.vx * dt; s.y += s.vy * dt;
     for (const e of F.foes) if (!e.fall && Math.hypot(e.x - s.x, (e.y - s.y) * 1.15) < e.d.r * .8 + 14) { s.t = 0; hitFoe(e, s.dmg, s.x, s.y); if (s.frost && !e.fall) { e.ice = e.d.boss ? 1.2 : 3; e.dance = 0; } break; }
-    if (s.t > 0) for (const b of F.bombs) if (Math.hypot(b.x - s.x, b.y - s.y) < 44) { b.t = 0; s.t = 0; puff(b.x, b.y, [220, 130, 255], 14, 260, 6); sfx.hit(); break; }
+    if (s.t > 0) for (const b of F.bombs) if (Math.hypot(b.x - s.x, b.y - s.y) < 44) { b.t = 0; puff(b.x, b.y, [220, 130, 255], 14, 260, 6); sfx.hit(); }      // Ball zerplatzt, der Laser fliegt weiter
     if (s.y > groundY(s.x)) { s.t = 0; puff(s.x, s.y - 4, s.c, 4, 150, 3); }
   }
   for (const b of F.bombs) {
@@ -354,6 +364,7 @@ function updateFlight(dt) {
   for (const k of ['shots', 'bombs', 'bits', 'fx', 'texts']) F[k] = F[k].filter(o => o.t > 0);
   F.coins = F.coins.filter(o => !o.gone); F.items = F.items.filter(o => !o.gone);
 
+  if (F.turret) { F.cam.x = -vw / 2; return; }
   const L = alive().length ? alive() : F.ps, xs = L.map(q => q.x), ys = L.map(q => q.y), hi = Math.max(...xs), lo = Math.min(...xs);
   const look = L.reduce((a, q) => a + q.look, 0) / L.length;
   const tx = L.length < 2 ? hi - vw * (.5 - .2 * look) : clamp((hi + lo) / 2 - vw * (.5 - .12 * look), hi - vw + 110, lo - 110);
@@ -398,6 +409,7 @@ function drawFlight() {
     }
   }]);
   for (const p of F.ps) list.push([p.z + .01, () => {
+    if (F.turret) return drawTower(p);
     if (p.out > 1.3) {                               // wartet als Laserpunkt
       const c = p.pal.p[0]; glowDot(p.x, p.y, 58 + 8 * Math.sin(T * 5), c);
       ctx.strokeStyle = rgb(c); ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(p.x, p.y, 40, -Math.PI / 2, -Math.PI / 2 + TAU * (p.out - 1.3) / (BACK - 1.3)); ctx.stroke();
@@ -419,7 +431,8 @@ function drawFlight() {
     const l = Math.hypot(q.vx, q.vy) || 1, n = q.rocket ? 20 : 46;
     beam(q.x - q.vx / l * n, q.y - q.vy / l * n, q.x, q.y, q.c, q.w || 1.3);
   }
-  for (const b of F.bombs) { glowDot(b.x, b.y, 46, [200, 90, 255]); ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(T * 5); ctx.fillStyle = '#ffeccd'; for (let i = 0; i < 3; i++) { ctx.rotate(TAU / 3); ctx.beginPath(); ctx.moveTo(8, -7); ctx.quadraticCurveTo(28, -6, 22, 14); ctx.quadraticCurveTo(20, 2, 8, 5); ctx.fill(); } ctx.restore(); }
+  for (const b of F.balls) if (vis(b, 200)) drawBall(b);
+  for (const b of F.bombs) drawClawBall(b.x, b.y);
   for (const i of F.items) {
     if (i.part) {
       glowDot(i.x, i.y, 95, [255, 214, 80], .8);

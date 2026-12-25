@@ -130,7 +130,8 @@ const PARTS = {
     { id: 'faecher', name: 'Fächerkanone', price: 95, dmg: 1, cd: .32, rays: [-.16, 0, .16], pow: 5, faces: m => { const y = m.bot(18) - 7; return [...loft([[28, y, 7, 13], [4, y, 6, 9]], 6, 1), ...[-9, 0, 9].flatMap(z => tube(48, 28, y, z, 2.4, 0, 4))]; } },
     { id: 'regenbogen', name: 'Regenbogenlaser', price: 160, dmg: 3, cd: .36, rays: [0], rainbow: 1, pow: 6, faces: m => { const y = m.bot(18) - 8; return [...loft([[34, y, 4, 4], [26, y, 9, 9], [0, y, 6, 6]], 8, k => k ? 1 : [255, 90, 200]), ...tube(56, 34, y, 0, 3.5, [120, 255, 160], 6)]; } },
     { id: 'krallen', name: 'Krallenkanone', price: 'loot', dmg: 2, cd: .3, rays: [-10, 10], pow: 7, faces: () => mirror([...tube(30, -2, -6, 40, 6, 0), face([[30, -1, 37], [30, -1, 43], [54, -8, 40]], BONE), face([[30, -11, 37], [30, -11, 43], [54, -8, 40]], BONE)]) },
-    { id: 'gold', name: 'Goldkanone', price: 'gold', dmg: 3, cd: .28, rays: [-.13, 0, .13], pow: 8, faces: m => { const y = m.bot(18) - 7; return [...tube(34, 0, y, 0, 8, GOLD, 8), ...tube(60, 34, y, 0, 4, 1), ...mirror([...tube(26, -4, -6, 48, 5, GOLD), ...tube(50, 26, -6, 48, 2.5, 1, 4)])]; } }
+    { id: 'gold', name: 'Goldkanone', price: 'gold', dmg: 3, cd: .28, rays: [-.13, 0, .13], pow: 8, faces: m => { const y = m.bot(18) - 7; return [...tube(34, 0, y, 0, 8, GOLD, 8), ...tube(60, 34, y, 0, 4, 1), ...mirror([...tube(26, -4, -6, 48, 5, GOLD), ...tube(50, 26, -6, 48, 2.5, 1, 4)])]; } },
+    { id: 'ball', name: 'Ballkanone', price: 'gold', ball: 1, dmg: 3, cd: .6, rays: [0], pow: 9, faces: m => { const y = m.bot(18) - 9; return [...loft([[36, y, 11, 11], [28, y, 8, 8], [2, y, 9, 9], [-4, y, 5, 5]], 8, k => k ? 1 : GOLD), ...loft([[52, y, 1, 1], [47, y, 7, 7], [40, y, 9, 9], [33, y, 7, 7]], 8, [200, 90, 255])]; } }
   ],
   // Schutz: hier darf man alles gleichzeitig anbauen
   def: [
@@ -222,13 +223,13 @@ const FOES = {
   brummer: { name: 'Krallenbrummer', hp: 8, speed: 115, r: 66, sc: 1.25, coins: 8, loot: ['body.krallen', 'gun.krallen'],
     pal: [[255, 70, 120], [130, 90, 255], [255, 200, 220]],
     model: foe([[50, -4, 5, 5], [38, 0, 20, 20], [4, 0, 27, 26], [-34, 4, 16, 16], [-56, 8, 6, 6]], 8, [...batWing(6, 20, 88, .08, 8), fin([[-34, 18], [-62, 44], [-56, 8]], 0, 1)], { fx: 10, fy: -22, fz: 16, h: 10, claw: 36, ex: 38, ey: 11, ez: 14, er: 9, fl: [[-10, -10, 50, 8], [-10, -10, -50, 8]] }) },
-  chef: { name: 'Chefflieger', hp: 30, speed: 140, r: 100, sc: 1.9, boss: 1, coins: 20,
+  chef: { name: 'Chefflieger', hp: 6, speed: 140, r: 100, sc: 1.9, boss: 1, coins: 20,
     pal: [[255, 60, 70], [255, 205, 60], [255, 240, 160]],
     model: foe([[62, -6, 4, 4], [44, 0, 19, 18], [6, 2, 25, 23], [-36, 5, 14, 13], [-60, 8, 6, 6]], 8, [...batWing(6, 18, 110, .18, 34), ...batWing(-30, 10, 52, .3, 24), fin([[-26, 18], [-70, 54], [-60, 8]], 0, 1),
       ...mirror([0, 1, 2, 3].map(i => face([[60 - i * 7, -8, 5 + i * 3.4], [53 - i * 7, -8, 8 + i * 3.4], [57 - i * 7, -19, 7 + i * 3.4]], BONE)))], { fx: 12, fy: -20, fz: 17, h: 12, claw: 46, ex: 44, ey: 11, ez: 13, er: 9.5, fl: [[-60, 8, 0, 13], [-14, -4, 60, 9], [-14, -4, -60, 9]] }) }
 };
 // König Kralle: der Chef mit Krone
-FOES.koenig = Object.assign({}, FOES.chef, { name: 'König Kralle', hp: FOES.spatz.hp, speed: 150, r: 125, sc: 2.5, king: 1, coins: 60, pal: [[150, 80, 255], GOLD, [255, 240, 160]],
+FOES.koenig = Object.assign({}, FOES.chef, { name: 'König Kralle', hp: 1, speed: 150, r: 125, sc: 2.5, king: 1, coins: 60, pal: [[150, 80, 255], GOLD, [255, 240, 160]],
   model: { parts: [...FOES.chef.model.parts, { key: 'krone', faces: [0, 1, 2, 3, 4, 5].map(i => { const a = i / 6 * TAU, b = (i + 1) / 6 * TAU, c = (a + b) / 2; return face([[14 + Math.cos(a) * 15, 24, Math.sin(a) * 14], [14 + Math.cos(b) * 15, 24, Math.sin(b) * 14], [14 + Math.cos(b) * 16, 34, Math.sin(b) * 15], [14 + Math.cos(c) * 20, 50, Math.sin(c) * 18], [14 + Math.cos(a) * 16, 34, Math.sin(a) * 15]], GOLD); }) }] } });
 
 // Laserfarben zum Aussuchen: [Hauptfarbe, Zweitfarbe, Glas]

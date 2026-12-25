@@ -22,6 +22,7 @@ Startseite mit unseren selbstgemachten Browserspielen für Kinder, veröffentlic
 | Ritterburg | `spiele/ritterburg/` | Chriss-Top/Ritterspiel (`Ritterburg.html`, ohne Kitzelburg) |
 | Laser-Werkstatt | `spiele/laser-werkstatt/` | Chriss-Top/Laserspiel |
 | Laserflugzeug | `spiele/laserflugzeug/` | Chriss-Top/Laserflugzeug |
+| Weihnachtsflieger | `spiele/weihnachtsflieger/` | Chriss-Top/Yannickspiel (Google Fonts durch lokale Schriften ersetzt) |
 
 ## Regeln für neue Spiele
 

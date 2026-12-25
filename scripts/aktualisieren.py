@@ -27,12 +27,16 @@ SPIELE = {
     "laserflugzeug":      ("Laserflugzeug",      {"index.html": "index.html", "style.css": "style.css", "js": "js",
                                                   "fonts": "fonts", "icons": "icons", "manifest.webmanifest": "manifest.webmanifest",
                                                   "version.json": "version.json"}),
+    "weihnachtsflieger":  ("Yannickspiel",       {"index.html": "index.html", "manifest.json": "manifest.json",
+                                                  "icon-192.png": "icon-192.png", "icon-512.png": "icon-512.png"}),
 }
 
 # Google-Fonts-Familie -> (Datei in fonts/, CSS-Zusatz)
 SCHRIFTEN = {
     "Baloo 2": ("Baloo2.woff2", "font-weight:400 800;"),
     "Fredoka": ("Fredoka.woff2", "font-weight:300 700;font-stretch:75% 125%;"),
+    "Lilita One": ("LilitaOne.woff2", "font-weight:400;"),
+    "Nunito": ("Nunito.woff2", "font-weight:200 1000;"),
 }
 
 GF_LINK = re.compile(r'[ \t]*<link[^>]+fonts\.(?:googleapis|gstatic)\.com[^>]*>\s*\n?', re.I)
